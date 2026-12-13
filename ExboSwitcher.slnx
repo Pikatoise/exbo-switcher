@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ExboSwitcher.App/ExboSwitcher.App.csproj" />
+    <Project Path="src/ExboSwitcher.Core/ExboSwitcher.Core.csproj" />
+    <Project Path="src/ExboSwitcher.Infrastructure/ExboSwitcher.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ExboSwitcher.Core.Tests/ExboSwitcher.Core.Tests.csproj" />
+    <Project Path="tests/ExboSwitcher.Infrastructure.Tests/ExboSwitcher.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

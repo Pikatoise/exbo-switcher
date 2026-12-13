@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Switcher.ico</ApplicationIcon>
+    <DefineConstants Condition="'$(SyntheticDesktop)' == 'true'">$(DefineConstants);SYNTHETIC_DESKTOP</DefineConstants>
+    <DefaultLanguage>ru-RU</DefaultLanguage>
+  </PropertyGroup>
+  <ItemGroup>
+    <LinkerArg Include="/PDBALTPATH:ExboSwitcher.App.pdb" />
+    <ProjectReference Include="../ExboSwitcher.Infrastructure/ExboSwitcher.Infrastructure.csproj" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <!-- Unpackaged Native AOT needs the application PRI and compiled views beside the executable. -->
+  <Target Name="PublishWinUIResources" AfterTargets="Publish">
+    <ItemGroup>
+      <WinUIResource Include="$(TargetDir)$(AssemblyName).pri;$(TargetDir)App.xbf;$(TargetDir)MainWindow.xbf;$(TargetDir)Theme.xbf" />
+    </ItemGroup>
+    <Copy SourceFiles="@(WinUIResource)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

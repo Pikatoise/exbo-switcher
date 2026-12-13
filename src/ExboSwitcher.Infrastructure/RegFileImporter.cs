@@ -1,0 +1,145 @@
+using System.Text;
+using ExboSwitcher.Core;
+
+namespace ExboSwitcher.Infrastructure;
+
+// Only the login label can leave the parser, and only after full file validation.
+public sealed class RegFileImporter : IRegFileImporter
+{
+    private const int Limit = 1024 * 1024;
+    private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
+    private static readonly Encoding Utf16 = new UnicodeEncoding(false, false, true);
+
+    public Task<ImportInspection> InspectAsync(string path) => Task.Run<ImportInspection>(() =>
+    {
+        try
+        {
+            using var file = File.OpenRead(path);
+            if (file.Length > Limit) return new(ImportStatus.TooLarge);
+            byte[] buffer = new byte[(int)file.Length];
+            try
+            {
+                file.ReadExactly(buffer);
+                return Validate(buffer);
+            }
+            finally { Array.Clear(buffer); }
+        }
+        catch (DecoderFallbackException) { return new(ImportStatus.Encoding); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
+            or NotSupportedException or System.Security.SecurityException) { return new(ImportStatus.Unreadable); }
+    });
+
+    private static ImportInspection Validate(ReadOnlySpan<byte> bytes)
+    {
+        Encoding encoding;
+        if (bytes.StartsWith(Encoding.UTF8.Preamble)) encoding = Utf8;
+        else if (bytes.StartsWith(Encoding.Unicode.Preamble)) encoding = Utf16;
+        else return new(ImportStatus.Encoding);
+
+        bytes = bytes[(encoding == Utf8 ? 3 : 2)..];
+        var chars = new char[encoding.GetCharCount(bytes)];
+        try
+        {
+            encoding.GetChars(bytes, chars);
+            var status = Inspect(chars, out var login);
+            return new(status, status == ImportStatus.Valid ? login : null);
+        }
+        finally { Array.Clear(chars); }
+    }
+
+    private static ImportStatus Inspect(ReadOnlySpan<char> text, out string? login)
+    {
+        login = null;
+        Span<byte> label = stackalloc byte[(254 + 1) * 2];
+        bool readingLogin = false;
+        if (text.Contains('\0')) return ImportStatus.Format;
+        bool header = false, section = false, continued = false;
+        int seen = 0, count = 0, trailingZeros = 0;
+        foreach (var raw in text.EnumerateLines())
+        {
+            var line = raw.Trim();
+            if (line.IsEmpty || line[0] == ';')
+            {
+                if (continued) return ImportStatus.Format;
+                continue;
+            }
+            if (!header)
+            {
+                if (!line.SequenceEqual("Windows Registry Editor Version 5.00")) return ImportStatus.Header;
+                header = true;
+                continue;
+            }
+            if (!continued)
+            {
+                if (line[0] == '[')
+                {
+                    if (section || !line.Equals(@"[HKEY_CURRENT_USER\Software\EXBO]", StringComparison.OrdinalIgnoreCase))
+                        return ImportStatus.Section;
+                    section = true;
+                    continue;
+                }
+                if (!section) return ImportStatus.Section;
+                int split = line.IndexOf('=');
+                if (split <= 0) return ImportStatus.Parameter;
+                var key = line[..split].TrimEnd();
+                int flag = key.Equals("\"root\"", StringComparison.OrdinalIgnoreCase) ? 8 :
+                    key.Equals("\"EXBO_AUTO_AUTH\"", StringComparison.OrdinalIgnoreCase) ? 4 :
+                    key.Equals("\"EXBO_LOGIN\"", StringComparison.OrdinalIgnoreCase) ? 2 :
+                    key.Equals("\"EXBO_SESSION\"", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                if (flag == 0) return ImportStatus.Parameter;
+                if ((seen & flag) != 0) return ImportStatus.Duplicate;
+                seen |= flag;
+                line = line[(split + 1)..].TrimStart();
+                if (flag == 8)
+                {
+                    if (!Quoted(line)) return ImportStatus.Format;
+                    continue;
+                }
+                if (!line.StartsWith("hex(2):", StringComparison.OrdinalIgnoreCase)) return ImportStatus.Format;
+                line = line[7..].TrimStart();
+                readingLogin = flag == 2;
+                count = trailingZeros = 0;
+            }
+
+            continued = line.EndsWith(",\\");
+            if (continued) line = line[..^2];
+            foreach (var range in line.Split(','))
+            {
+                var token = line[range].Trim();
+                if (token.Length != 2 || !char.IsAsciiHexDigit(token[0]) || !char.IsAsciiHexDigit(token[1]))
+                    return ImportStatus.Format;
+                if (readingLogin)
+                {
+                    if (count >= label.Length) return ImportStatus.Format;
+                    label[count] = byte.Parse(token, System.Globalization.NumberStyles.HexNumber,
+                        System.Globalization.CultureInfo.InvariantCulture);
+                }
+                count++;
+                trailingZeros = token.SequenceEqual("00") ? trailingZeros + 1 : 0;
+                if (count % 2 == 0 && trailingZeros >= 2 && (continued || range.End.Value != line.Length))
+                    return ImportStatus.Format;
+            }
+            if (!continued && (count < 4 || count % 2 != 0 || trailingZeros < 2)) return ImportStatus.Format;
+            if (!continued && readingLogin)
+            {
+                try { login = Utf16.GetString(label[..(count - 2)]).Trim(); }
+                catch (DecoderFallbackException) { return ImportStatus.Format; }
+                if (login.Length == 0 || login.Any(char.IsControl)) return ImportStatus.Format;
+            }
+        }
+        if (!header) return ImportStatus.Header;
+        if (continued) return ImportStatus.Format;
+        return (seen & 7) == 7 ? ImportStatus.Valid : ImportStatus.Incomplete;
+    }
+
+    private static bool Quoted(ReadOnlySpan<char> value)
+    {
+        if (value.Length < 2 || value[0] != '"' || value[^1] != '"') return false;
+        for (int i = 1; i < value.Length - 1; i++)
+        {
+            if (value[i] == '"') return false;
+            if (value[i] == '\\' && (++i >= value.Length - 1 || value[i] is not ('\\' or '"'))) return false;
+        }
+        return true;
+    }
+}

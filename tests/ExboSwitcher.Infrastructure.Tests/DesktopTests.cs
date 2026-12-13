@@ -1,0 +1,78 @@
+using System.Text;
+using ExboSwitcher.Core;
+using Microsoft.Win32;
+
+namespace ExboSwitcher.Infrastructure.Tests;
+
+public sealed class DesktopTests : IDisposable
+{
+    private readonly string directory = Directory.CreateTempSubdirectory().FullName;
+    public void Dispose() => Directory.Delete(directory, true);
+
+    [Fact]
+    public void StartupIsOptInAndNeverReplacesAnotherInstallation()
+    {
+        var branch = @"Software\ExboSwitcher.Tests." + Guid.NewGuid();
+        try
+        {
+            string path = Path.Combine(directory, "Sample App.exe");
+            File.WriteAllBytes(path, []);
+            var startup = new StartupRegistration(path, branch);
+            Assert.False(startup.Enabled);
+            startup.Set(true);
+            Assert.True(startup.Enabled);
+            using var key = Registry.CurrentUser.OpenSubKey(branch, writable: true)!;
+            Assert.Equal($"\"{path}\"", key.GetValue("ExboSwitcher"));
+            startup.Set(false);
+            Assert.Null(key.GetValue("ExboSwitcher"));
+            key.SetValue("ExboSwitcher", "foreign");
+            Assert.Throws<IOException>(() => startup.Set(true));
+            Assert.Equal("foreign", key.GetValue("ExboSwitcher"));
+        }
+        finally { Registry.CurrentUser.DeleteSubKey(branch, false); }
+    }
+
+    [Fact]
+    public void EncryptedJournalPreservesPendingOrCorruptRecords()
+    {
+        var store = new RestartJournal(directory, new UserProtector());
+        Assert.Null(store.Read());
+        store.Begin("SyntheticLauncher");
+        var path = Path.Combine(directory, "recovery.dat");
+        Assert.True(File.ReadAllBytes(path).AsSpan().IndexOf("SyntheticLauncher"u8) < 0);
+        Assert.Throws<IOException>(() => store.Begin("other"));
+        Assert.Equal("SyntheticLauncher", store.Read());
+        store.Clear();
+        Assert.Null(store.Read());
+        File.WriteAllText(path, "damaged");
+        Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => store.Read());
+        Assert.Equal("damaged", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task VersionOneUpgradesOnWriteAndKeepsLoginPrivate()
+    {
+        const string original = """
+            {"Version":1,"Revision":"6069dbb5-f644-4196-a979-69a39b55b89b","Profiles":[
+              {"Id":"17750f18-34a4-460a-a63e-d1a72785b553","Name":"First","Note":"","Color":1,
+               "Favorite":true,"Created":"2026-01-01T00:00:00Z","Modified":"2026-01-01T00:00:00Z"}]}
+            """;
+        var protector = new UserProtector();
+        var path = Path.Combine(directory, "profiles.dat");
+        var encrypted = protector.Protect(Encoding.UTF8.GetBytes(original));
+        File.WriteAllBytes(path, encrypted);
+        var accounts = new AccountService(new AccountStore(directory, protector), TimeProvider.System);
+        Assert.Equal(Result.Success, await accounts.LoadAsync());
+        Assert.Equal(encrypted, File.ReadAllBytes(path));
+        var item = Assert.Single(accounts.Profiles);
+        Assert.Null(item.Login);
+        Assert.Equal(Result.Success, await accounts.EditAsync(item.Id, item.Name, "", item.Color, " SyntheticLogin "));
+        Assert.Equal(Result.DuplicateLogin, await accounts.AddAsync("Second", "", 0, "syntheticlogin"));
+        Assert.Equal(Result.Success, await accounts.LoadAsync());
+        var saved = Assert.Single(accounts.Profiles);
+        Assert.True(saved.Favorite);
+        Assert.Equal("SyntheticLogin", saved.Login);
+        Assert.DoesNotContain("SyntheticLogin", saved.ToString());
+        Assert.True(File.ReadAllBytes(path).AsSpan().IndexOf("SyntheticLogin"u8) < 0);
+    }
+}

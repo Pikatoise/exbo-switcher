@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Add" xml:space="preserve"><value>Добавить профиль</value></data>
+  <data name="Find" xml:space="preserve"><value>Поиск профилей</value></data>
+  <data name="Empty" xml:space="preserve"><value>Пока нет профилей</value></data>
+  <data name="Intro" xml:space="preserve"><value>Добавьте профиль, чтобы сохранить его название, цвет и заметку на этом компьютере.</value></data>
+  <data name="NoMatch" xml:space="preserve"><value>Ничего не найдено</value></data>
+  <data name="TryAgain" xml:space="preserve"><value>Попробуйте изменить запрос.</value></data>
+  <data name="Edit" xml:space="preserve"><value>Изменить профиль</value></data>
+  <data name="Delete" xml:space="preserve"><value>Удалить</value></data>
+  <data name="DeleteTitle" xml:space="preserve"><value>Удалить профиль?</value></data>
+  <data name="Confirm" xml:space="preserve"><value>Профиль и заметка будут удалены с этого компьютера.</value></data>
+  <data name="Name" xml:space="preserve"><value>Название</value></data>
+  <data name="Note" xml:space="preserve"><value>Заметка</value></data>
+  <data name="Color" xml:space="preserve"><value>Цвет</value></data>
+  <data name="Blue" xml:space="preserve"><value>Голубой</value></data>
+  <data name="Violet" xml:space="preserve"><value>Фиолетовый</value></data>
+  <data name="Green" xml:space="preserve"><value>Зелёный</value></data>
+  <data name="Amber" xml:space="preserve"><value>Янтарный</value></data>
+  <data name="Red" xml:space="preserve"><value>Красный</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Отмена</value></data>
+  <data name="Save" xml:space="preserve"><value>Сохранить</value></data>
+  <data name="Created" xml:space="preserve"><value>Создан</value></data>
+  <data name="Modified" xml:space="preserve"><value>Изменён</value></data>
+  <data name="Favorite" xml:space="preserve"><value>Избранное</value></data>
+  <data name="NoNote" xml:space="preserve"><value>Нет заметки</value></data>
+  <data name="Restore" xml:space="preserve"><value>Восстановить</value></data>
+  <data name="Recovery" xml:space="preserve"><value>Не удалось прочитать профили</value></data>
+  <data name="RecoveryBody" xml:space="preserve"><value>Восстановить предыдущую копию? Последние изменения могут быть потеряны. Исходный файл будет сохранён.</value></data>
+  <data name="StorageError" xml:space="preserve"><value>Не удалось открыть или сохранить данные. Проверьте доступ к папке и свободное место.</value></data>
+  <data name="Conflict" xml:space="preserve"><value>Данные изменились. Обновите список и повторите действие.</value></data>
+  <data name="Invalid" xml:space="preserve"><value>Проверьте название и заметку.</value></data>
+  <data name="Retry" xml:space="preserve"><value>Обновить</value></data>
+  <data name="Close" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="Error" xml:space="preserve"><value>Ошибка</value></data>
+  <data name="Profiles" xml:space="preserve"><value>Профили</value></data>
+  <data name="Local" xml:space="preserve"><value>Локальный профиль · Вход через лаунчер</value></data>
+  <data name="Settings" xml:space="preserve"><value>Настройки</value></data>
+  <data name="Open" xml:space="preserve"><value>Открыть EXBO Switcher</value></data>
+  <data name="ShowCard" xml:space="preserve"><value>Сменить аккаунт вручную</value></data>
+  <data name="Exit" xml:space="preserve"><value>Выйти из приложения</value></data>
+  <data name="CloseToTray" xml:space="preserve"><value>При закрытии сворачивать в трей</value></data>
+  <data name="StartMinimized" xml:space="preserve"><value>Запускать в трее</value></data>
+  <data name="FavoritesFirst" xml:space="preserve"><value>Сначала избранные</value></data>
+  <data name="ConfirmDeletion" xml:space="preserve"><value>Подтверждать удаление профиля</value></data>
+  <data name="RecentFirst" xml:space="preserve"><value>Сортировать по последнему использованию</value></data>
+  <data name="BadSettings" xml:space="preserve"><value>Не удалось загрузить настройки. Применены стандартные значения. Файл изменится только при сохранении настроек.</value></data>
+  <data name="TrayFailure" xml:space="preserve"><value>Значок трея недоступен. Закрытие окна завершит приложение.</value></data>
+  <data name="ExitShort" xml:space="preserve"><value>Выйти</value></data>
+  <data name="OpenLauncher" xml:space="preserve"><value>Открыть лаунчер</value></data>
+  <data name="LauncherMissing" xml:space="preserve"><value>Не удалось найти ExboLauncher.exe. Укажите путь в настройках.</value></data>
+  <data name="LauncherError" xml:space="preserve"><value>Не удалось открыть лаунчер. Проверьте путь и права доступа.</value></data>
+  <data name="LauncherRunning" xml:space="preserve"><value>Лаунчер уже запущен. Откройте его через панель задач или трей.</value></data>
+  <data name="AutoPath" xml:space="preserve"><value>Автоматический поиск</value></data>
+  <data name="PickPath" xml:space="preserve"><value>Выбрать файл</value></data>
+  <data name="InvalidPath" xml:space="preserve"><value>Выберите локальный файл ExboLauncher.exe.</value></data>
+  <data name="ManualSwitch" xml:space="preserve"><value>Сменить аккаунт вручную</value></data>
+  <data name="SwitchInfo" xml:space="preserve"><value>Откройте официальный лаунчер и войдите в нужный аккаунт самостоятельно. Приложение не меняет сеанс автоматически.</value></data>
+  <data name="ConfirmUse" xml:space="preserve"><value>После входа подтвердите выбор профиля. Будет записано только время использования. Отмена не изменит аккаунт в лаунчере.</value></data>
+  <data name="SignedIn" xml:space="preserve"><value>Я вошёл</value></data>
+  <data name="UseFailed" xml:space="preserve"><value>Не удалось сохранить время использования. Проверьте список профилей. Вход в лаунчер не изменён.</value></data>
+  <data name="LastUsed" xml:space="preserve"><value>Использован</value></data>
+  <data name="Import" xml:space="preserve"><value>Импорт карточек</value></data>
+  <data name="Checking" xml:space="preserve"><value>Проверка</value></data>
+  <data name="ImportInfo" xml:space="preserve"><value>Введите названия карточек. В зашифрованном каталоге сохранятся названия и логины из выбранных файлов. Сеансы не переносятся.</value></data>
+  <data name="ImportRepeatedLogin" xml:space="preserve"><value>Оставьте один файл для каждого логина.</value></data>
+  <data name="ImportSameLogin" xml:space="preserve"><value>Логин совпадает с файлом №</value></data>
+  <data name="ImportUnreadable" xml:space="preserve"><value>Не удалось прочитать файл.</value></data>
+  <data name="ImportTooLarge" xml:space="preserve"><value>Размер превышает 1 МБ.</value></data>
+  <data name="ImportEncoding" xml:space="preserve"><value>Нужен UTF-8 или UTF-16 LE с BOM.</value></data>
+  <data name="ImportHeader" xml:space="preserve"><value>Неверный заголовок .reg.</value></data>
+  <data name="ImportSection" xml:space="preserve"><value>Недопустимый раздел реестра.</value></data>
+  <data name="ImportParameter" xml:space="preserve"><value>Неизвестный параметр.</value></data>
+  <data name="ImportDuplicate" xml:space="preserve"><value>Повторяющийся параметр.</value></data>
+  <data name="ImportFormat" xml:space="preserve"><value>Недопустимый формат значения.</value></data>
+  <data name="ImportIncomplete" xml:space="preserve"><value>Не хватает обязательных параметров.</value></data>
+  <data name="Imported" xml:space="preserve"><value>Создано карточек —</value></data>
+  <data name="NameConflict" xml:space="preserve"><value>Введите уникальное название для каждой выбранной карточки.</value></data>
+  <data name="Selected" xml:space="preserve"><value>Выбрано</value></data>
+  <data name="CreateCards" xml:space="preserve"><value>Создать</value></data>
+  <data name="SignIn" xml:space="preserve"><value>Войти</value></data>
+  <data name="ManualShort" xml:space="preserve"><value>Войти вручную</value></data>
+  <data name="SaveSession" xml:space="preserve"><value>Сохранить логин</value></data>
+  <data name="RefreshSession" xml:space="preserve"><value>Подтвердить логин</value></data>
+  <data name="CaptureInfo" xml:space="preserve"><value>Введите только логин из лаунчера. Приложение запишет дату вашего подтверждения. Пароль и данные сеанса не нужны.</value></data>
+  <data name="LoginLabel" xml:space="preserve"><value>Логин</value></data>
+  <data name="LoginRequired" xml:space="preserve"><value>Сначала укажите логин в настройках карточки через «Изменить профиль».</value></data>
+  <data name="LoginMismatch" xml:space="preserve"><value>Логин не совпадает с выбранной карточкой.</value></data>
+  <data name="ConfirmLogin" xml:space="preserve"><value>Подтвердить</value></data>
+  <data name="SuggestedName" xml:space="preserve"><value>Профиль</value></data>
+  <data name="ConfirmExisting" xml:space="preserve"><value>Такой логин уже сохранён. Обновить дату подтверждения в этой карточке? Название, цвет, заметка и избранное сохранятся.</value></data>
+  <data name="SkipLogin" xml:space="preserve"><value>Пропустить</value></data>
+  <data name="LoginRecorded" xml:space="preserve"><value>Дата подтверждения логина обновлена.</value></data>
+  <data name="LoginConfirmedAt" xml:space="preserve"><value>Логин подтверждён вручную</value></data>
+  <data name="ApplyInfo" xml:space="preserve"><value>Открыть лаунчер для входа? Если он уже работает, приложение перезапустит его. Текущий сеанс не изменится автоматически. Войдите в нужный аккаунт в лаунчере и подтвердите вход здесь.</value></data>
+  <data name="ContinueSignIn" xml:space="preserve"><value>Продолжить</value></data>
+  <data name="RetryOpenInfo" xml:space="preserve"><value>Лаунчер закрылся, но не открылся снова. Повторить запуск? При отмене запись о перезапуске сохранится.</value></data>
+  <data name="More" xml:space="preserve"><value>Импорт карточек и перезапуск лаунчера</value></data>
+  <data name="MaskLogin" xml:space="preserve"><value>Скрывать логин в карточке</value></data>
+  <data name="Notifications" xml:space="preserve"><value>Показывать уведомления</value></data>
+  <data name="Animations" xml:space="preserve"><value>Анимация при выборе профиля</value></data>
+  <data name="LoginOptional" xml:space="preserve"><value>Логин (необязательно)</value></data>
+  <data name="Reveal" xml:space="preserve"><value>Показать</value></data>
+  <data name="Hide" xml:space="preserve"><value>Скрыть</value></data>
+  <data name="DuplicateLogin" xml:space="preserve"><value>Карточка с таким логином уже существует.</value></data>
+  <data name="Star" xml:space="preserve"><value>Добавить в избранное</value></data>
+  <data name="Unstar" xml:space="preserve"><value>Убрать из избранного</value></data>
+  <data name="Startup" xml:space="preserve"><value>Запускать при входе в Windows</value></data>
+  <data name="StartupUnavailable" xml:space="preserve"><value>Автозапуск недоступен</value></data>
+  <data name="Restart" xml:space="preserve"><value>Перезапустить лаунчер</value></data>
+  <data name="RestartShort" xml:space="preserve"><value>Перезапустить</value></data>
+  <data name="RestartInfo" xml:space="preserve"><value>Приложение попросит лаунчер закрыться и откроет его снова. Аккаунт останется прежним.</value></data>
+  <data name="StillRunning" xml:space="preserve"><value>Лаунчер не закрылся</value></data>
+  <data name="ForceWarning" xml:space="preserve"><value>Прошло 10 секунд. Принудительное закрытие может прервать обновление или привести к потере настроек. Завершить процесс лаунчера?</value></data>
+  <data name="Force" xml:space="preserve"><value>Завершить</value></data>
+  <data name="BadJournal" xml:space="preserve"><value>Не удалось прочитать запись о прерванном перезапуске. Файл сохранён без изменений.</value></data>
+  <data name="ResumeRestart" xml:space="preserve"><value>Предыдущий перезапуск не завершён. Открыть лаунчер снова? «Забыть» удалит запись о перезапуске.</value></data>
+  <data name="Forget" xml:space="preserve"><value>Забыть</value></data>
+  <data name="Opened" xml:space="preserve"><value>Лаунчер открыт.</value></data>
+  <data name="IdentityChanged" xml:space="preserve"><value>Путь или процесс лаунчера изменился. Проверьте запущенные экземпляры и путь в настройках.</value></data>
+  <data name="CloseFailed" xml:space="preserve"><value>Закрытие не подтверждено. Проверьте состояние лаунчера.</value></data>
+  <data name="RestartFailed" xml:space="preserve"><value>Не удалось завершить перезапуск. Проверьте доступ к лаунчеру и папке данных.</value></data>
+  <data name="ProfileSaved" xml:space="preserve"><value>Карточка добавлена.</value></data>
+  <data name="UseRecorded" xml:space="preserve"><value>Время использования профиля сохранено.</value></data>
+</root>

@@ -1,0 +1,61 @@
+using System.Text.Json;
+
+namespace ExboSwitcher.Infrastructure.Tests;
+
+public sealed class PreferencesTests : IDisposable
+{
+    private readonly string folder = Directory.CreateTempSubdirectory().FullName;
+    private string FilePath => Path.Combine(folder, "settings.json");
+    public void Dispose() => Directory.Delete(folder, true);
+
+    [Fact]
+    public async Task DefaultsNeedNoFile()
+    {
+        var settings = await new PreferencesStore(folder).LoadAsync();
+        Assert.True(settings.CloseToTray);
+        Assert.True(settings.ConfirmDeletion);
+        Assert.True(settings.FavoritesFirst);
+        Assert.False(settings.StartMinimized);
+        Assert.False(File.Exists(FilePath));
+    }
+
+    [Fact]
+    public async Task RoundTripOnlyWritesPreferences()
+    {
+        var store = new PreferencesStore(folder);
+        await store.SaveAsync(new());
+        var changed = new Preferences { StartMinimized = true, FavoritesFirst = false, CloseToTray = false };
+        await store.SaveAsync(changed);
+        Assert.Equal(changed, await new PreferencesStore(folder).LoadAsync());
+        Assert.Equal(FilePath, Assert.Single(Directory.GetFiles(folder)));
+        using var json = JsonDocument.Parse(File.ReadAllText(FilePath));
+        Assert.All(json.RootElement.EnumerateObject(), p =>
+            Assert.True(p.Name == "LauncherPath" ? p.Value.ValueKind == JsonValueKind.Null
+                : p.Value.ValueKind is JsonValueKind.True or JsonValueKind.False));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{")]
+    [InlineData("""{"NewFeature":true}""")]
+    public async Task RejectsInvalidSettingsWithoutChangingFile(string data)
+    {
+        File.WriteAllText(FilePath, data);
+        await Assert.ThrowsAsync<JsonException>(() => new PreferencesStore(folder).LoadAsync());
+        Assert.Equal(data, File.ReadAllText(FilePath));
+    }
+
+    [Fact]
+    public async Task FailedSavePreservesExistingSettings()
+    {
+        var store = new PreferencesStore(folder);
+        await store.SaveAsync(new());
+        using (File.OpenRead(FilePath))
+        {
+            var failure = await Record.ExceptionAsync(() => store.SaveAsync(new() { CloseToTray = false }));
+            Assert.True(failure is IOException or UnauthorizedAccessException);
+        }
+        Assert.True((await store.LoadAsync()).CloseToTray);
+        Assert.Single(Directory.GetFiles(folder));
+    }
+}

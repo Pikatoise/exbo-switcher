@@ -13,15 +13,15 @@ Use x64 Windows 10 build 19041 or later, .NET SDK 11, Visual Studio Build Tools 
 ```powershell
 dotnet build ExboSwitcher.slnx
 dotnet test ExboSwitcher.slnx
-dotnet publish src/ExboSwitcher.App -c Release -r win-x64 --self-contained true -p:PublishAot=true -o artifacts/publish/win-x64
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File build-preview.ps1
 & .\artifacts\publish\win-x64\ExboSwitcher.App.exe
 ```
 
 Keep the published folder together. The native executable needs the WinUI runtime, the application PRI and compiled XAML resources. A local publish is a development output and has not passed release checks.
 
-Run `powershell.exe -NoProfile -File build-preview.ps1` from the repository root to publish into a new directory and package the files listed in `runtime-files.txt`. The script rejects private Git history under examples, unexpected inventory entries and local user paths. Extract the entire ZIP to a stable folder before enabling startup. This is a preview, not the v1.0 release.
+Exit the running preview before rebuilding. The script checks for private Git history under examples, unexpected inventory entries and local user paths. It copies the files listed in `runtime-files.txt` to `artifacts/publish/win-x64` without creating a ZIP. It removes its temporary publish directory on success or failure. Pass `-PublishDirectory` to reuse an existing publish directory, which the script leaves in place.
 
-Run `powershell.exe -NoProfile -File tests/DesktopSmoke.ps1` on a clean interactive Windows test account after publication. The script checks dialog cancellation, closing to the tray, activation by a second process and clean exit. It skips launcher actions and refuses to run against existing profiles, settings or a pending restart journal. Pass `-Executable` with the full path to test an extracted preview.
+Run `powershell.exe -NoProfile -File tests/DesktopSmoke.ps1` on a clean interactive Windows test account after publication. The script checks dialog cancellation, closing to the tray, activation by a second process and clean exit. It skips launcher actions and refuses to run against existing profiles, settings or a pending restart journal. Pass `-Executable` with the full path to test a different preview.
 
 ## Use
 
@@ -51,7 +51,7 @@ Use the manual sign-in button to open or focus the launcher without restarting i
 
 Left-click the tray icon to toggle the main window. Right-click to open the app, open the launcher, add a profile, start a manual account change, change preferences or exit. The profile menu shows display names and favorite markers. Closing the window hides it by default. Use Exit in Settings or the tray menu to quit. A second launch in the same Windows user session activates the existing window.
 
-The gear button controls startup, close behavior, start minimized, sorting, deletion confirmation, masking, tray notifications and selection animation. Startup is opt-in and registers the quoted executable path for the current Windows user. Disable it before moving the app. Settings are stored in plain JSON under `%LOCALAPPDATA%\ExboSwitcher\settings.json` and can include the selected executable path.
+The gear button controls startup, close behavior, start minimized, sorting, deletion confirmation, masking and selection animation. Startup is opt-in and registers the quoted executable path for the current Windows user. Disable it before moving the app. Settings are stored in plain JSON under `%LOCALAPPDATA%\ExboSwitcher\settings.json` and can include the selected executable path.
 
 The ellipsis menu also offers an explicit launcher restart. After ten seconds, a separate prompt asks whether to force close the identified process. Cancel is the default. A forced close can interrupt updates or lose settings. The encrypted `recovery.dat` records the expected executable path for an interrupted restart. On startup, reopen only if the configured path still matches, forget the pending request or cancel to defer. The journal contains no account state and cannot roll back a sign-in.
 

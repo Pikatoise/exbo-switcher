@@ -191,7 +191,6 @@ public sealed partial class MainWindow
         var recent = Option("RecentFirst", preferences.RecentFirst);
         var confirm = Option("ConfirmDeletion", preferences.ConfirmDeletion);
         var mask = Option("MaskLogin", preferences.MaskLogin);
-        var notifications = Option("Notifications", preferences.Notifications);
         var animations = Option("Animations", preferences.Animations);
         var auto = Option("Startup", false);
         bool previous = false;
@@ -207,7 +206,7 @@ public sealed partial class MainWindow
         var reset = new Button { Content = T("AutoPath") };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { pick, reset } };
         var panel = new StackPanel { Spacing = 6, Children = { favorites, recent, confirm, mask, close, minimize,
-            auto, notifications, animations,
+            auto, animations,
             new TextBlock { Text = "ExboLauncher.exe", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
             pathLabel, actions } };
         if (tray?.Available != true)
@@ -255,7 +254,6 @@ public sealed partial class MainWindow
             RecentFirst = recent.IsChecked == true,
             ConfirmDeletion = confirm.IsChecked == true,
             MaskLogin = mask.IsChecked == true,
-            Notifications = notifications.IsChecked == true,
             Animations = animations.IsChecked == true
         };
         busy = true;

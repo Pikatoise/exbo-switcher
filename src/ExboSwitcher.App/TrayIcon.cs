@@ -26,7 +26,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         data.Id = 1;
         data.Flags = Message | Icon | Tip | ShowTip;
         data.CallbackMessage = Callback;
-        data.IconHandle = CreateLogo();
+        if (Environment.ProcessPath is { } executable)
+            ExtractIconExW(executable, 0, 0, out data.IconHandle, 1);
         fixed (char* tip = data.Tooltip)
             "EXBO Switcher".AsSpan().CopyTo(new Span<char>(tip, 128));
         if (data.IconHandle == 0 || taskbarCreated == 0) return;
@@ -74,17 +75,6 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             return 0;
         }
         return DefSubclassProc(window, message, wParam, lParam);
-    }
-
-    public void Notify(string message)
-    {
-        if (!Available) return;
-        var balloon = data;
-        balloon.Flags = 0x10;
-        balloon.InfoFlags = 1;
-        "EXBO Switcher".AsSpan().CopyTo(new Span<char>(balloon.InfoTitle, 64));
-        message.AsSpan(0, Math.Min(255, message.Length)).CopyTo(new Span<char>(balloon.Info, 256));
-        Shell_NotifyIconW(1, ref balloon);
     }
 
     public uint ShowMenu(int x, int y, string open, string launch, string add, string capture, string settings, string exit,
@@ -139,24 +129,6 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         data.IconHandle = 0;
     }
 
-    private static nint CreateLogo()
-    {
-        const int size = 32;
-        byte* mask = stackalloc byte[size * size / 8];
-        uint* pixels = stackalloc uint[size * size];
-        new Span<byte>(mask, size * size / 8).Clear();
-        for (int y = 0; y < size; y++)
-        for (int x = 0; x < size; x++)
-        {
-            int u = y < 16 ? x : 31 - x;
-            int v = y < 16 ? y : 31 - y;
-            bool arrow = (v >= 10 && v < 15 && u >= 2 && u <= 30)
-                || (v >= 4 && v < 10 && u >= v + 8 && u <= v + 16);
-            pixels[(31 - y) * size + x] = arrow ? 0xFF45C9FF : 0;
-        }
-        return CreateIcon(0, size, size, 1, 32, mask, (byte*)pixels);
-    }
-
     [StructLayout(LayoutKind.Sequential)]
     private struct NotifyData
     {
@@ -196,8 +168,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     internal static partial int SetForegroundWindow(nint hwnd);
     [LibraryImport("user32.dll")]
     private static partial int PostMessageW(nint hwnd, uint msg, nuint w, nint l);
-    [LibraryImport("user32.dll")]
-    private static partial nint CreateIcon(nint instance, int width, int height, byte planes, byte bits, byte* mask, byte* pixels);
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial uint ExtractIconExW(string file, int index, nint largeIcons, out nint smallIcon, uint count);
     [LibraryImport("user32.dll")]
     private static partial int DestroyIcon(nint icon);
 }

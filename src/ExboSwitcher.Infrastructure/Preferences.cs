@@ -11,7 +11,9 @@ public sealed record Preferences
     public bool FavoritesFirst { get; init; } = true;
     public bool RecentFirst { get; init; }
     public bool ConfirmDeletion { get; init; } = true;
-    public bool Notifications { get; init; } = true;
+    // Accept the retired key in older settings without writing it back.
+    [JsonIgnore]
+    public bool Notifications => false;
     public bool Animations { get; init; } = true;
     public bool MaskLogin { get; init; } = true;
     public string? LauncherPath { get; init; }

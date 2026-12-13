@@ -74,7 +74,6 @@
   <data name="ImportDuplicate" xml:space="preserve"><value>Повторяющийся параметр.</value></data>
   <data name="ImportFormat" xml:space="preserve"><value>Недопустимый формат значения.</value></data>
   <data name="ImportIncomplete" xml:space="preserve"><value>Не хватает обязательных параметров.</value></data>
-  <data name="Imported" xml:space="preserve"><value>Создано карточек —</value></data>
   <data name="NameConflict" xml:space="preserve"><value>Введите уникальное название для каждой выбранной карточки.</value></data>
   <data name="Selected" xml:space="preserve"><value>Выбрано</value></data>
   <data name="CreateCards" xml:space="preserve"><value>Создать</value></data>
@@ -90,14 +89,12 @@
   <data name="SuggestedName" xml:space="preserve"><value>Профиль</value></data>
   <data name="ConfirmExisting" xml:space="preserve"><value>Такой логин уже сохранён. Обновить дату подтверждения в этой карточке? Название, цвет, заметка и избранное сохранятся.</value></data>
   <data name="SkipLogin" xml:space="preserve"><value>Пропустить</value></data>
-  <data name="LoginRecorded" xml:space="preserve"><value>Дата подтверждения логина обновлена.</value></data>
   <data name="LoginConfirmedAt" xml:space="preserve"><value>Логин подтверждён вручную</value></data>
   <data name="ApplyInfo" xml:space="preserve"><value>Открыть лаунчер для входа? Если он уже работает, приложение перезапустит его. Текущий сеанс не изменится автоматически. Войдите в нужный аккаунт в лаунчере и подтвердите вход здесь.</value></data>
   <data name="ContinueSignIn" xml:space="preserve"><value>Продолжить</value></data>
   <data name="RetryOpenInfo" xml:space="preserve"><value>Лаунчер закрылся, но не открылся снова. Повторить запуск? При отмене запись о перезапуске сохранится.</value></data>
   <data name="More" xml:space="preserve"><value>Импорт карточек и перезапуск лаунчера</value></data>
   <data name="MaskLogin" xml:space="preserve"><value>Скрывать логин в карточке</value></data>
-  <data name="Notifications" xml:space="preserve"><value>Показывать уведомления</value></data>
   <data name="Animations" xml:space="preserve"><value>Анимация при выборе профиля</value></data>
   <data name="LoginOptional" xml:space="preserve"><value>Логин (необязательно)</value></data>
   <data name="Reveal" xml:space="preserve"><value>Показать</value></data>
@@ -116,10 +113,7 @@
   <data name="BadJournal" xml:space="preserve"><value>Не удалось прочитать запись о прерванном перезапуске. Файл сохранён без изменений.</value></data>
   <data name="ResumeRestart" xml:space="preserve"><value>Предыдущий перезапуск не завершён. Открыть лаунчер снова? «Забыть» удалит запись о перезапуске.</value></data>
   <data name="Forget" xml:space="preserve"><value>Забыть</value></data>
-  <data name="Opened" xml:space="preserve"><value>Лаунчер открыт.</value></data>
   <data name="IdentityChanged" xml:space="preserve"><value>Путь или процесс лаунчера изменился. Проверьте запущенные экземпляры и путь в настройках.</value></data>
   <data name="CloseFailed" xml:space="preserve"><value>Закрытие не подтверждено. Проверьте состояние лаунчера.</value></data>
   <data name="RestartFailed" xml:space="preserve"><value>Не удалось завершить перезапуск. Проверьте доступ к лаунчеру и папке данных.</value></data>
-  <data name="ProfileSaved" xml:space="preserve"><value>Карточка добавлена.</value></data>
-  <data name="UseRecorded" xml:space="preserve"><value>Время использования профиля сохранено.</value></data>
 </root>

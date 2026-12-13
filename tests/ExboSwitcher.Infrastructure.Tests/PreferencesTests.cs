@@ -35,6 +35,20 @@ public sealed class PreferencesTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LegacyNotificationsAreDroppedWithoutResettingPreferences(bool enabled)
+    {
+        var store = new PreferencesStore(folder);
+        File.WriteAllText(FilePath, $$"""{"Notifications":{{(enabled ? "true" : "false")}},"CloseToTray":false}""");
+        var settings = await store.LoadAsync();
+        Assert.False(settings.CloseToTray);
+        await store.SaveAsync(settings);
+        using var json = JsonDocument.Parse(File.ReadAllText(FilePath));
+        Assert.False(json.RootElement.TryGetProperty("Notifications", out _));
+    }
+
+    [Theory]
     [InlineData("null")]
     [InlineData("{")]
     [InlineData("""{"NewFeature":true}""")]

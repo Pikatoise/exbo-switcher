@@ -72,7 +72,6 @@ public sealed partial class MainWindow
         {
             Search.Text = "";
             Refresh(target.Id);
-            Notify("LoginRecorded");
         }
     }
 
@@ -131,11 +130,6 @@ public sealed partial class MainWindow
         else menu.ShowAt(element);
     }
 
-    private void Notify(string key)
-    {
-        if (preferences.Notifications) tray?.Notify(T(key));
-    }
-
     private async void RestartClick(object sender, RoutedEventArgs args)
     {
         MoreButton.Flyout.Hide();
@@ -177,8 +171,7 @@ public sealed partial class MainWindow
             if (response == ContentDialogResult.None) return;
             result = await restart.RecoverAsync(preferences.LauncherPath, response == ContentDialogResult.Primary);
         }
-        if (result == RestartResult.Opened) Notify("Opened");
-        else if (result != RestartResult.Cancelled)
+        if (result is not (RestartResult.Opened or RestartResult.Cancelled))
             await Notice("Restart", T(result switch
             {
                 RestartResult.Ambiguous or RestartResult.Changed => "IdentityChanged",

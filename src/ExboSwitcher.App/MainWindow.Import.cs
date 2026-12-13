@@ -43,15 +43,7 @@ public sealed partial class MainWindow
             busy = false;
         }
         if (cards.Length == 0) return;
-        Result? saved = null;
-        await Run(async () =>
-        {
-            var result = await service.ImportCardsAsync(cards);
-            saved = result;
-            return result;
-        }, adding: true);
-        if (saved == Result.Success)
-            await Notice("Import", $"{T("Imported")} {cards.Length}");
+        await Run(() => service.ImportCardsAsync(cards), adding: true);
     }
 
     private Task<ContentDialogResult> Notice(string title, string text) =>
@@ -168,7 +160,6 @@ public sealed partial class MainWindow
         {
             case SwitchStatus.Confirmed:
                 Refresh(profile.Id);
-                Notify("UseRecorded");
                 break;
             case SwitchStatus.LauncherUnavailable:
                 var key = outcome.Launcher == LauncherResult.Missing ? "LauncherMissing" : "LauncherError";

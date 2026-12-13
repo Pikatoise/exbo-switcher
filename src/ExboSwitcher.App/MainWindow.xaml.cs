@@ -146,7 +146,6 @@ public sealed partial class MainWindow : Window
                 Retry.Visibility = Visibility.Collapsed;
                 if (adding) Search.Text = "";
                 Refresh(adding ? service.Profiles.LastOrDefault()?.Id : id);
-                if (adding && !loading) Notify("ProfileSaved");
                 return;
             }
             string message = T(result switch

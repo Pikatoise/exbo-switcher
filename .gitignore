@@ -1,0 +1,23 @@
+/examples/
+/PLAN.md
+*.reg
+*.dat
+*.bak
+*.tmp
+*.dat.lock
+settings.json
+
+# Build artifacts
+**/bin/
+**/obj/
+artifacts/
+publish/
+TestResults/
+
+# IDE and diagnostics
+.vs/
+.idea/
+*.user
+*.suo
+*.log
+*.dmp

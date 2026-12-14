@@ -1,4 +1,4 @@
-param([string]$Executable = "artifacts/publish/win-x64/ExboSwitcher.App.exe", [switch]$SyntheticDesktop)
+param([string]$Executable, [switch]$SyntheticDesktop)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 if (Get-Process ExboSwitcher.App -ErrorAction SilentlyContinue) { throw 'Close the running app first.' }
@@ -9,7 +9,14 @@ if ($SyntheticDesktop) {
     (Test-Path "$directory/profiles.dat.bak") -or (Test-Path "$directory/recovery.dat")) {
     throw 'Use a clean test account with default preferences and no pending recovery.'
 }
-$path = (Resolve-Path $Executable).Path
+if (!$Executable) {
+    $release = Get-ChildItem -LiteralPath 'artifacts/publish' -Directory |
+        Where-Object { $_.Name -match '^(win-x64|\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})$' } |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (!$release) { throw 'No published build found.' }
+    $Executable = Join-Path $release.FullName 'ExboSwitcher.App.exe'
+}
+$path = (Resolve-Path -LiteralPath $Executable).Path
 $process = Start-Process -FilePath $path -PassThru
 function Wait-WindowState([bool]$visible) {
     for ($i = 0; $i -lt 100; $i++) {

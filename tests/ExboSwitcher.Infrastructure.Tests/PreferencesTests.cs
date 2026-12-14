@@ -16,7 +16,22 @@ public sealed class PreferencesTests : IDisposable
         Assert.True(settings.ConfirmDeletion);
         Assert.True(settings.FavoritesFirst);
         Assert.False(settings.StartMinimized);
+        Assert.Null(settings.WindowWidth);
+        Assert.Null(settings.WindowHeight);
         Assert.False(File.Exists(FilePath));
+    }
+
+    [Fact]
+    public async Task WindowDimensionsSurvivePreferenceUpdates()
+    {
+        var store = new PreferencesStore(folder);
+        await store.SaveAsync(new() { WindowWidth = 247.2, WindowHeight = 386.4 });
+        var settings = await store.LoadAsync();
+        await store.SaveAsync(settings with { CloseToTray = false });
+        var restored = await store.LoadAsync();
+        Assert.Equal(247.2, restored.WindowWidth);
+        Assert.Equal(386.4, restored.WindowHeight);
+        Assert.False(restored.CloseToTray);
     }
 
     [Fact]

@@ -20,6 +20,12 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
+  <Target Name="FilterWinUILanguages" AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents">
+    <ItemGroup>
+      <None Remove="@(None)" Condition="'%(None.Extension)' == '.mui' and
+          !$([System.Text.RegularExpressions.Regex]::IsMatch('%(None.Link)', '(?i)^(ru-RU|en-US)[\\/]'))" />
+    </ItemGroup>
+  </Target>
   <!-- Unpackaged Native AOT needs the application PRI and compiled views beside the executable. -->
   <Target Name="PublishWinUIResources" AfterTargets="Publish">
     <ItemGroup>

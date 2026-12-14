@@ -36,7 +36,7 @@ public sealed partial class MainWindow
     {
         activationRequested = true;
         AppWindow.Show();
-        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
+        if (presenter.State == OverlappedPresenterState.Minimized)
             presenter.Restore();
         Activate();
         TrayIcon.SetForegroundWindow(WindowNative.GetWindowHandle(this));
@@ -45,7 +45,7 @@ public sealed partial class MainWindow
     private void ToggleVisibility()
     {
         if (AppWindow.IsVisible && tray?.Available == true && !dialogOpen && !busy &&
-            AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized })
+            presenter.State != OverlappedPresenterState.Minimized)
             AppWindow.Hide();
         else BringForward();
     }
@@ -62,7 +62,10 @@ public sealed partial class MainWindow
         {
             args.Cancel = true;
             sender.Hide();
+            return;
         }
+        args.Cancel = true;
+        Shutdown();
     }
 
     private async void TrayMenu(int x, int y)
@@ -107,9 +110,11 @@ public sealed partial class MainWindow
         }
     }
 
-    private void Shutdown()
+    private async void Shutdown()
     {
         exiting = true;
+        await Task.Yield();
+        await FlushWindowSize();
         Close();
     }
 
@@ -126,6 +131,7 @@ public sealed partial class MainWindow
         try
         {
             preferences = await preferencesStore.LoadAsync();
+            canSaveSize = true;
             if (Environment.GetCommandLineArgs().Contains(StartupRegistration.TrayArgument)
                 && !activationRequested && tray?.Available == true)
                 AppWindow.Hide();
@@ -242,13 +248,14 @@ public sealed partial class MainWindow
             }
         };
         if (await ShowDialog(dialog) != ContentDialogResult.Primary) return;
+        busy = true;
+        await sizeWrite;
         var next = preferences with
         {
             LauncherPath = path,
             CloseToTray = close.IsChecked == true,
             FavoritesFirst = favorites.IsChecked == true
         };
-        busy = true;
         try
         {
             bool changed = auto.IsEnabled && previous != (auto.IsChecked == true);
@@ -260,6 +267,7 @@ public sealed partial class MainWindow
                 throw;
             }
             preferences = next;
+            canSaveSize = true;
             if (AddButton.IsEnabled) Refresh(Active?.Id);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)

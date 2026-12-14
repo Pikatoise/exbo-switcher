@@ -1,6 +1,5 @@
 using ExboSwitcher.Core;
 using ExboSwitcher.Infrastructure;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -67,6 +66,7 @@ public sealed partial class MainWindow : Window
         this.preferencesStore = preferencesStore;
         this.service = service;
         InitializeComponent();
+        AppWindow.SetPresenter(presenter);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(DragRegion);
         AppWindow.TitleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
@@ -83,7 +83,6 @@ public sealed partial class MainWindow : Window
         AutomationProperties.SetName(AddButton, AddText);
         AutomationProperties.SetName(Profiles, T("Profiles"));
         AddButton.IsEnabled = false;
-        CenterOnStartup();
         SetupDesktop();
         AutomationProperties.SetName(MoreButton, T("More"));
         ToolTipService.SetToolTip(MoreButton, T("More"));
@@ -98,40 +97,12 @@ public sealed partial class MainWindow : Window
         };
     }
 
-    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
-    private static partial uint GetDpiForWindow(nint window);
-
-    private void CenterOnStartup()
-    {
-        var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest);
-        var area = display.WorkArea;
-        var bounds = display.OuterBounds;
-        double scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
-        int width = Math.Min(area.Width, (int)(860 * scale));
-        int height = Math.Min(area.Height, (int)(540 * scale));
-        AppWindow.MoveAndResize(new(
-            bounds.X + area.X + (area.Width - width) / 2,
-            bounds.Y + area.Y + (area.Height - height) / 2,
-            width, height));
-    }
-
-    private void UpdateMinimumSize()
-    {
-        double scale = Root.XamlRoot.RasterizationScale;
-        if (AppWindow.Presenter is OverlappedPresenter presenter)
-        {
-            presenter.PreferredMinimumWidth = (int)(720 * scale);
-            presenter.PreferredMinimumHeight = (int)(440 * scale);
-        }
-    }
-
     private async void LoadedWindow(object sender, RoutedEventArgs e)
     {
         if (ReferenceEquals(sender, Root))
         {
-            UpdateMinimumSize();
-            Root.XamlRoot.Changed += (_, _) => UpdateMinimumSize();
             await LoadPreferences();
+            InitializeWindowSize();
             await CheckRestart();
         }
         await Run(service.LoadAsync, loading: true);

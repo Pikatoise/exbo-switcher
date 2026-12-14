@@ -21,6 +21,10 @@ public sealed record Preferences
     public bool Notifications => false;
     public bool MaskLogin { get; init; } = true;
     public string? LauncherPath { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? WindowWidth { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? WindowHeight { get; init; }
 }
 
 [JsonSerializable(typeof(Preferences))]

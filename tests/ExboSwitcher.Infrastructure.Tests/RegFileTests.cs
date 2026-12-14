@@ -28,6 +28,103 @@ public sealed class RegFileTests : IDisposable
     private readonly RegFileImporter importer = new();
     public void Dispose() => Directory.Delete(folder, true);
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ExportRoundTripsIntoNewCatalogWithLocalRoot(bool reusable)
+    {
+        var path = Path.Combine(folder, "Профиль.EXRG");
+        var card = new EbxoCard("Профиль \"А\" \\ %TEMP%", reusable, "demo-\\\"test\\");
+        const string root = @"C:\Игры\EXBO\";
+        await File.WriteAllTextAsync(path, "old");
+        await new RegFileExporter().ExportAsync(path, root, card);
+        var bytes = await File.ReadAllBytesAsync(path);
+        Assert.True(bytes.AsSpan().StartsWith("EXRG\x01"u8));
+        foreach (var value in new[] { "Windows Registry Editor", "EXBO_ESS", "Профиль", "Игры", "demo-" })
+        {
+            Assert.Equal(-1, bytes.AsSpan().IndexOf(Encoding.Unicode.GetBytes(value)));
+            Assert.Equal(-1, bytes.AsSpan().IndexOf(Encoding.UTF8.GetBytes(value)));
+        }
+        await new RegFileExporter().ExportAsync(path, root, card);
+        var second = await File.ReadAllBytesAsync(path);
+        Assert.False(bytes.AsSpan(5, 12).SequenceEqual(second.AsSpan(5, 12)));
+        var result = await importer.InspectAsync(path);
+        Assert.Equal(new ImportInspection(ImportStatus.Valid, root, card), result);
+        var service = new AccountService(new AccountStore(folder, new UserProtector()), TimeProvider.System);
+        Assert.Equal(Result.Success, await service.LoadAsync());
+        ImportCard item = new(card.Name, null, @"D:\Games", result.Card!);
+        Assert.Equal(Result.Success, await service.ImportCardsAsync([item]));
+        Assert.Equal(Result.Success, await service.LoadAsync());
+        var profile = Assert.Single(service.Profiles);
+        Assert.Equal(item.EbxoRoot, profile.EbxoRoot);
+        Assert.Equal(card, profile.Card);
+        Assert.Equal(Result.DuplicateCard, await service.ImportCardsAsync([item]));
+    }
+
+    [Fact]
+    public async Task ImportsMixedFormatsAndRejectsPlaintextExport()
+    {
+        var legacy = Path.Combine(folder, "plain.reg");
+        var encrypted = Path.Combine(folder, "profile.exrg");
+        var exporter = new RegFileExporter();
+        var card = new EbxoCard("Demo", true, "synthetic");
+        await Assert.ThrowsAsync<InvalidDataException>(() => exporter.ExportAsync(legacy, @"C:\Test", card));
+        Assert.False(File.Exists(legacy));
+        await File.WriteAllTextAsync(legacy, Ebxo, Encoding.Unicode);
+        await exporter.ExportAsync(encrypted, @"D:\Games", card);
+        var pair = await Task.WhenAll(importer.InspectAsync(legacy), importer.InspectAsync(encrypted));
+        Assert.All(pair, result => Assert.Equal(ImportStatus.Valid, result.Status));
+        var service = new AccountService(new AccountStore(folder, new UserProtector()), TimeProvider.System);
+        Assert.Equal(Result.Success, await service.LoadAsync());
+        Assert.Equal(Result.Success, await service.ImportCardsAsync(pair.Select(r =>
+            new ImportCard(r.Card!.Name, null, r.EbxoRoot!, r.Card)).ToArray()));
+        Assert.Equal(2, service.Profiles.Count);
+        File.Copy(legacy, encrypted, true);
+        Assert.Equal(ImportStatus.DamagedExport, (await importer.InspectAsync(encrypted)).Status);
+    }
+
+    [Fact]
+    public async Task RejectsInvalidExrgWithoutReturningProfileData()
+    {
+        var path = Path.Combine(folder, "profile.exrg");
+        await new RegFileExporter().ExportAsync(path, @"C:\Test", new("Test", true, "demo"));
+        var bytes = await File.ReadAllBytesAsync(path);
+        async Task Reject(byte[] data, ImportStatus expected = ImportStatus.DamagedExport)
+        {
+            await File.WriteAllBytesAsync(path, data);
+            Assert.Equal(new ImportInspection(expected), await importer.InspectAsync(path));
+        }
+        foreach (var length in new[] { 0, 4, 5, 32, 33, bytes.Length - 1 })
+            await Reject(bytes[..length]);
+        foreach (var index in new[] { 0, 5, 17, 33, bytes.Length - 1 })
+        {
+            var changed = bytes.ToArray();
+            changed[index] ^= 1;
+            await Reject(changed);
+        }
+        bytes[4] = 2;
+        await Reject(bytes, ImportStatus.UnsupportedVersion);
+    }
+
+    [Fact]
+    public async Task FailedExportPreservesDestinationAndCleansTemporaryFile()
+    {
+        var path = Path.Combine(folder, "old.exrg");
+        await File.WriteAllTextAsync(path, "old");
+        var exporter = new RegFileExporter();
+        var card = new EbxoCard("Demo", false, "synthetic");
+        await Assert.ThrowsAsync<InvalidDataException>(() => exporter.ExportAsync(path, @"..\bad", card));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            exporter.ExportAsync(path, @"C:\Games", card with { Name = "Bad\u2028Name" }));
+        using (File.OpenRead(path))
+        {
+            var error = await Record.ExceptionAsync(() => exporter.ExportAsync(path, @"C:\Games", card));
+            Assert.True(error is IOException or UnauthorizedAccessException);
+        }
+        Assert.Equal("old", await File.ReadAllTextAsync(path));
+        Assert.Single(Directory.GetFiles(folder));
+    }
+
     [Fact]
     public async Task EbxoRequiresAllFourParameters()
     {

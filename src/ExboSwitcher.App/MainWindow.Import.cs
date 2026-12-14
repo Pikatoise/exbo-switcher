@@ -17,6 +17,7 @@ public sealed partial class MainWindow
         try
         {
             var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(AppWindow.Id);
+            picker.FileTypeFilter.Add(".exrg");
             picker.FileTypeFilter.Add(".reg");
             var files = await picker.PickMultipleFilesAsync();
             if (files is null || files.Count == 0) return;
@@ -57,11 +58,11 @@ public sealed partial class MainWindow
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
         panel.Children.Add(summary);
         var dialog = Dialog(T("Import"), panel, T("CreateCards"));
-        var fields = new List<(CheckBox Enabled, TextBox Name, string Root, EbxoCard Card)>();
+        var fields = new List<(CheckBox Enabled, TextBox Name, TextBox Root, EbxoCard Card)>();
         var storedIds = service.Profiles.Select(p => p.Card.Id).ToHashSet(StringComparer.Ordinal);
         var seenIds = new HashSet<string>(StringComparer.Ordinal);
         ImportCard[] SelectedCards() => fields.Where(f => f.Enabled.IsChecked == true)
-            .Select(f => new ImportCard(f.Name.Text.Trim(), null, f.Root, f.Card)).ToArray();
+            .Select(f => new ImportCard(f.Name.Text.Trim(), null, f.Root.Text, f.Card)).ToArray();
 
         void Validate()
         {
@@ -69,9 +70,11 @@ public sealed partial class MainWindow
             var existing = service.Profiles.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var ids = new HashSet<string>(StringComparer.Ordinal);
             bool repeatedId = cards.Any(c => !ids.Add(c.Card.Id));
-            bool valid = !repeatedId && cards.All(c => c.Name.Length > 0 && existing.Add(c.Name));
+            bool invalidRoot = cards.Any(c => !InstallationRoot.IsValid(c.EbxoRoot));
+            bool valid = !repeatedId && !invalidRoot && cards.All(c => c.Name.Length > 0 && existing.Add(c.Name));
             dialog.IsPrimaryButtonEnabled = valid && cards.Length > 0;
             summary.Text = repeatedId ? T("DuplicateCard") :
+                invalidRoot ? T("InvalidRoot") :
                 valid ? $"{T("Selected")} {cards.Length} / {results.Count}" : T("NameConflict");
         }
         for (int index = 0; index < results.Count; index++)
@@ -85,20 +88,23 @@ public sealed partial class MainWindow
                 list.Children.Add(new TextBlock { Text = caption + " — " + T(key), TextWrapping = TextWrapping.Wrap });
                 continue;
             }
-            caption += "\n" + root + "\n" + T(card.Reusable ? "Reusable" : "SingleUse");
+            caption += "\n" + T(card.Reusable ? "Reusable" : "SingleUse");
             bool first = seenIds.Add(card.Id);
             var enabled = new CheckBox { Content = new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap },
                 IsChecked = first, MaxWidth = 350 };
             var name = new TextBox { Text = card.Name, MaxLength = 80, PlaceholderText = T("Name"), IsEnabled = first };
-            fields.Add((enabled, name, root, card));
+            var path = new TextBox { Text = root, Header = T("ImportRoot"), MaxLength = 1024, IsEnabled = first };
+            fields.Add((enabled, name, path, card));
             list.Children.Add(enabled);
             list.Children.Add(name);
+            list.Children.Add(path);
             enabled.Click += (_, _) =>
             {
-                name.IsEnabled = enabled.IsChecked == true;
+                name.IsEnabled = path.IsEnabled = enabled.IsChecked == true;
                 Validate();
             };
             name.TextChanged += (_, _) => Validate();
+            path.TextChanged += (_, _) => Validate();
         }
         Validate();
         return await ShowDialog(dialog) == ContentDialogResult.Primary ? SelectedCards() : [];

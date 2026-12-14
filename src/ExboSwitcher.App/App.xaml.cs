@@ -58,7 +58,7 @@ public partial class App : Application
         }).GetAwaiter().GetResult();
 #endif
         window = new MainWindow(accounts,
-            preferences, launcher, new Infrastructure.RegFileImporter(),
+            preferences, launcher, new Infrastructure.RegFileImporter(), new Infrastructure.RegFileExporter(),
             new Core.LauncherRestart(launcher, journal), journal,
             startup);
         window.Closed += (_, _) => gate.Dispose();

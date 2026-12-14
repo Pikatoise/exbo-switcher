@@ -57,13 +57,14 @@ public sealed partial class MainWindow : Window
     public string FindText => T("Find");
 
     public MainWindow(AccountService service, PreferencesStore preferencesStore, ILauncherService launcher,
-        IRegFileImporter importer, LauncherRestart restart, IRecoveryStore journal,
+        IRegFileImporter importer, IRegFileExporter exporter, LauncherRestart restart, IRecoveryStore journal,
         StartupRegistration startup)
     {
         this.restart = restart;
         this.journal = journal;
         this.startup = startup;
         this.importer = importer;
+        this.exporter = exporter;
         this.launcher = launcher;
         this.preferencesStore = preferencesStore;
         this.service = service;
@@ -83,6 +84,8 @@ public sealed partial class MainWindow : Window
         Status.Text = T("Local");
         Retry.Content = T("Retry");
         AutomationProperties.SetName(Favorite, T("Favorite"));
+        AutomationProperties.SetName(ExportButton, T("ExportTitle"));
+        ToolTipService.SetToolTip(ExportButton, T("ExportTitle"));
         AutomationProperties.SetName(AddButton, AddText);
         AutomationProperties.SetName(Profiles, T("Profiles"));
         AddButton.IsEnabled = false;

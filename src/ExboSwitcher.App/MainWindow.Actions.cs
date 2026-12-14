@@ -79,6 +79,7 @@ public sealed partial class MainWindow
         Item("ManualShort", () => UseSelected(element, new RoutedEventArgs()));
         Item(row.Value.Favorite ? "Unstar" : "Star", () => Toggle(element, new RoutedEventArgs()));
         Item("Edit", () => Edit(element, new RoutedEventArgs()));
+        Item("Export", () => ExportSelected(element, new RoutedEventArgs()));
         Item("Delete", () => Delete(element, new RoutedEventArgs()));
         if (request != null && request.TryGetPosition(element, out var point)) menu.ShowAt(element, point);
         else menu.ShowAt(element);

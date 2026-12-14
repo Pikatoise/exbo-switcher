@@ -10,7 +10,7 @@
   <data name="UpdateSplit" xml:space="preserve"><value>Название «{1}» занято другим профилем. Обновить профиль «{0}» по идентификатору EXBO_ESS, сохранив его прежнее название?</value></data>
   <data name="Find" xml:space="preserve"><value>Поиск профилей</value></data>
   <data name="Empty" xml:space="preserve"><value>Пока нет профилей</value></data>
-  <data name="Intro" xml:space="preserve"><value>Добавьте карточку с параметрами EBXO или импортируйте файл .reg.</value></data>
+  <data name="Intro" xml:space="preserve"><value>Добавьте карточку с параметрами EBXO или импортируйте файл .exrg или .reg.</value></data>
   <data name="NoMatch" xml:space="preserve"><value>Ничего не найдено</value></data>
   <data name="TryAgain" xml:space="preserve"><value>Попробуйте изменить запрос.</value></data>
   <data name="Edit" xml:space="preserve"><value>Изменить профиль</value></data>
@@ -60,8 +60,19 @@
   <data name="ManualSwitch" xml:space="preserve"><value>Войти вручную и обновить</value></data>
   <data name="SwitchInfo" xml:space="preserve"><value>Приложение применит настройки профиля и перезапустит лаунчер. После входа вернитесь в EXBO Switcher. Если сеанс изменится, а логин останется прежним, приложение автоматически обновит сеанс, путь установки и настройку автовхода.</value></data>
   <data name="Import" xml:space="preserve"><value>Импорт профиля</value></data>
+  <data name="Export" xml:space="preserve"><value>Экспортировать</value></data>
+  <data name="ExportTitle" xml:space="preserve"><value>Экспортировать профиль</value></data>
+  <data name="ExportWarning" xml:space="preserve"><value>Файл .exrg зашифрован, но любой пользователь EXBO Switcher сможет импортировать его без пароля и получить доступ к аккаунту. Передавайте файл только тем, кому доверяете.</value></data>
+  <data name="ExportContinue" xml:space="preserve"><value>Продолжить</value></data>
+  <data name="ExportType" xml:space="preserve"><value>Зашифрованный профиль EXBO Switcher</value></data>
+  <data name="ExportSuccess" xml:space="preserve"><value>Профиль сохранён. На другом устройстве откройте «Импорт профиля» в EXBO Switcher и выберите этот файл.</value></data>
+  <data name="ExportError" xml:space="preserve"><value>Не удалось сохранить профиль. Проверьте имя файла, расширение .exrg и права на запись в папку.</value></data>
+  <data name="ImportRoot" xml:space="preserve"><value>Путь установки на этом устройстве</value></data>
+  <data name="InvalidRoot" xml:space="preserve"><value>Укажите полный путь к папке установки, например D:\Games\EXBO.</value></data>
   <data name="Checking" xml:space="preserve"><value>Проверка</value></data>
-  <data name="ImportInfo" xml:space="preserve"><value>Для импорта нужны все четыре параметра EBXO — root, EXBO_LOG, EXBO_AUTO и EXBO_ESS.</value></data>
+  <data name="ImportInfo" xml:space="preserve"><value>Профили .exrg расшифровываются автоматически. Файлы .reg должны содержать root, EXBO_LOG, EXBO_AUTO и EXBO_ESS.</value></data>
+  <data name="ImportDamagedExport" xml:space="preserve"><value>Не удалось расшифровать профиль. Файл повреждён или имеет неверный формат.</value></data>
+  <data name="ImportUnsupportedVersion" xml:space="preserve"><value>Эта версия формата .exrg не поддерживается. Обновите EXBO Switcher.</value></data>
   <data name="ApplyRoot" xml:space="preserve"><value>Войти</value></data>
   <data name="ChooseProfile" xml:space="preserve"><value>Выбрать профиль</value></data>
   <data name="RootError" xml:space="preserve"><value>Не удалось применить параметры. Проверьте каталог карточек, права доступа и типы значений EBXO.</value></data>

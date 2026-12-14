@@ -19,7 +19,13 @@ public sealed class RegFileImporter : IRegFileImporter
             try
             {
                 file.ReadExactly(buffer);
-                return Validate(buffer);
+                var extension = Path.GetExtension(path);
+                if (extension.Equals(".reg", StringComparison.OrdinalIgnoreCase)) return Validate(buffer);
+                if (!extension.Equals(".exrg", StringComparison.OrdinalIgnoreCase)) return new(ImportStatus.Format);
+                var status = ExrgFormat.Decrypt(buffer, out var plaintext);
+                if (status != ImportStatus.Valid) return new(status);
+                try { return Validate(plaintext); }
+                finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(plaintext); }
             }
             finally { Array.Clear(buffer); }
         }

@@ -205,6 +205,51 @@ if ($SyntheticDesktop) {
         }
     }
     $originalMark = $main.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $active)
+    Invoke-Control ExportButton
+    Invoke-Control CloseButton
+    Invoke-Control ProfileMenuButton
+    Invoke-Control ExportMenuItem
+    Invoke-Control PrimaryButton
+    $exportPath = Join-Path $directory "export-$([guid]::NewGuid()).exrg"
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class DemoSaveDialog {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern IntPtr SendMessageW(IntPtr hwnd, uint message, IntPtr param, string text);
+    [DllImport("user32.dll")]
+    public static extern bool PostMessageW(IntPtr hwnd, uint message, int wParam, int lParam);
+}
+'@
+    $dialogClass = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        Start-Sleep -Milliseconds 150
+        $picker = $main.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $dialogClass)
+        if (!$picker) { continue }
+        $controls = $picker.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition)
+        $edit = $controls | Where-Object { $_.Current.ClassName -eq 'Edit' -and $_.Current.AutomationId -eq '1001' }
+        $save = $controls | Where-Object { $_.Current.ClassName -eq 'Button' -and $_.Current.AutomationId -eq '1' }
+        if ($edit -and $save) { break }
+    }
+    if (!$edit -or !$save) { throw 'Missing save dialog controls.' }
+    if (![DemoSaveDialog]::SendMessageW($edit.Current.NativeWindowHandle, 0xC, [IntPtr]::Zero, $exportPath).ToInt64()) {
+        throw 'Could not set demo export destination.'
+    }
+    [void][DemoSaveDialog]::PostMessageW($save.Current.NativeWindowHandle, 0xF5, 0, 0)
+    Invoke-Control CloseButton
+    if (!(Test-Path -LiteralPath $exportPath -PathType Leaf)) { throw 'Missing exported demo profile.' }
+    try {
+        $exportBytes = [IO.File]::ReadAllBytes($exportPath)
+        if ($exportBytes.Length -le 33 -or [Text.Encoding]::ASCII.GetString($exportBytes, 0, 4) -cne 'EXRG' -or
+            $exportBytes[4] -ne 1 -or [Text.Encoding]::Unicode.GetString($exportBytes, 33, $exportBytes.Length - 33).Contains('EXBO_ESS')) {
+            throw 'Unexpected demo profile export.'
+        }
+    } finally {
+        Remove-Item -LiteralPath $exportPath
+    }
+    Write-Output 'Profile export cancellation and save passed'
     Invoke-Control ProfileMenuButton
     Invoke-Control EditMenuItem
     Invoke-Control CloseButton -Owned

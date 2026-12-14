@@ -106,17 +106,17 @@ public sealed partial class MainWindow
 
     private async void UseSelected(object sender, RoutedEventArgs args)
     {
-        if (busy || dialogOpen || Active is not { } profile) return;
+        if (busy || dialogOpen || SelectedProfile is not { } profile) return;
         var start = Dialog(T("ManualSwitch"), profile.Name + "\n\n" + T("SwitchInfo"), T("OpenLauncher"));
-        if (await ShowDialog(start) == ContentDialogResult.Primary) await Launch();
+        if (await ShowDialog(start) == ContentDialogResult.Primary) await ApplyProfile(profile, manual: true);
     }
 
     private async void ApplySelected(object sender, RoutedEventArgs args)
     {
-        if (Active is { } profile) await ApplyProfile(profile);
+        if (SelectedProfile is { } profile) await ApplyProfile(profile);
     }
 
-    private async Task ApplyProfile(Profile profile)
+    private async Task ApplyProfile(Profile profile, bool manual = false)
     {
         if (busy || dialogOpen || !AddButton.IsEnabled) return;
         busy = true;
@@ -124,12 +124,20 @@ public sealed partial class MainWindow
         try
         {
             var result = await restart.ApplyCardAsync(preferences.LauncherPath, ConfirmForce,
-                async () => await service.ApplyCardAsync(profile, ebxo) == Result.Success);
+                async () =>
+                {
+                    pendingManual = null;
+                    return await service.ApplyCardAsync(profile, ebxo) == Result.Success;
+                });
+            registrySnapshot = ebxo.ReadSettings();
             Refresh(profile.Id);
             if (result == RestartResult.RootWriteFailed) await Notice(T("ApplyRoot"), T("RootError"));
             else if (result == RestartResult.Pending) await Notice(T("ApplyRoot"), T("PendingRestart"));
-            else if (await HandleRestart(result) == RestartResult.Opened && tray?.Available == true)
-                AppWindow.Hide();
+            else if (await HandleRestart(result) == RestartResult.Opened)
+            {
+                if (manual) pendingManual = service.Profiles.Single(p => p.Id == profile.Id);
+                if (tray?.Available == true) AppWindow.Hide();
+            }
         }
         finally
         {

@@ -9,6 +9,48 @@ public sealed class PreferencesTests : IDisposable
     public void Dispose() => Directory.Delete(folder, true);
 
     [Fact]
+    public async Task IgnoredCardsSurviveWindowChangesWithoutStoringRawIds()
+    {
+        var store = new PreferencesStore(folder);
+        var settings = new Preferences { WindowWidth = 560 };
+        await store.SaveAsync(settings.WithIgnored("demo-private", true).WithIgnored("second", true));
+        Assert.DoesNotContain("demo-private", await File.ReadAllTextAsync(FilePath));
+        var loaded = await store.LoadAsync();
+        Assert.True(loaded.IsIgnored("demo-private"));
+        Assert.False(loaded.IsIgnored("DEMO-PRIVATE"));
+        var saved = loaded.WithIgnored("demo-private", false);
+        Assert.False(saved.IsIgnored("demo-private"));
+        Assert.True(saved.IsIgnored("second"));
+        Assert.Equal(settings, saved.WithIgnored("second", false));
+    }
+
+    [Fact]
+    public async Task PendingSetupSurvivesSizeWritesUntilDismissed()
+    {
+        var store = new PreferencesStore(folder);
+        var pending = await store.LoadAsync();
+        Assert.False(pending.InitialSetupCompleted);
+        await store.SaveAsync(pending with { WindowWidth = 620 });
+        var restored = await new PreferencesStore(folder).LoadAsync();
+        Assert.False(restored.InitialSetupCompleted);
+        await store.SaveAsync(restored with { InitialSetupCompleted = true });
+        Assert.True((await store.LoadAsync()).InitialSetupCompleted);
+        Assert.Equal(620, (await store.LoadAsync()).WindowWidth);
+    }
+
+    [Theory]
+    [InlineData("settings.json")]
+    [InlineData("profiles.dat")]
+    [InlineData("profiles.dat.bak")]
+    [InlineData("profiles.dat.123.bak")]
+    [InlineData("recovery.dat")]
+    public async Task ExistingUsersAreNotPrompted(string name)
+    {
+        File.WriteAllText(Path.Combine(folder, name), "{}");
+        Assert.True((await new PreferencesStore(folder).LoadAsync()).InitialSetupCompleted);
+    }
+
+    [Fact]
     public async Task DefaultsNeedNoFile()
     {
         var settings = await new PreferencesStore(folder).LoadAsync();

@@ -25,6 +25,7 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(SettingsButton, T("Settings"));
         ToolTipService.SetToolTip(SettingsButton, T("Settings"));
         tray = new TrayIcon(WindowNative.GetWindowHandle(this));
+        tray.MinimizedChanged += TrackRestore;
         tray.Toggle += () => DispatcherQueue.TryEnqueue(ToggleVisibility);
         tray.MenuRequested += (x, y) => DispatcherQueue.TryEnqueue(() => TrayMenu(x, y));
         tray.Unavailable += () => DispatcherQueue.TryEnqueue(BringForward);
@@ -34,6 +35,12 @@ public sealed partial class MainWindow
 
     internal void BringForward()
     {
+        if (formWindow != null)
+        {
+            formWindow.Activate();
+            TrayIcon.SetForegroundWindow(WindowNative.GetWindowHandle(formWindow));
+            return;
+        }
         activationRequested = true;
         AppWindow.Show();
         if (presenter.State == OverlappedPresenterState.Minimized)
@@ -47,7 +54,7 @@ public sealed partial class MainWindow
         if (AppWindow.IsVisible && tray?.Available == true && !dialogOpen && !busy &&
             presenter.State != OverlappedPresenterState.Minimized)
             AppWindow.Hide();
-        else BringForward();
+        else OpenFromUser();
     }
 
     private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
@@ -93,6 +100,11 @@ public sealed partial class MainWindow
             await Launch();
             return;
         }
+        if (command == 1)
+        {
+            OpenFromUser();
+            return;
+        }
         BringForward();
         switch (command)
         {
@@ -105,7 +117,7 @@ public sealed partial class MainWindow
             case >= 100 when command - 100 < rows.Length:
                 Search.Text = "";
                 Refresh(rows[command - 100].Value.Id);
-                if (Active is { } profile) await ApplyProfile(profile);
+                if (SelectedProfile is { } profile) await ApplyProfile(profile);
                 break;
         }
     }
@@ -131,12 +143,13 @@ public sealed partial class MainWindow
         try
         {
             preferences = await preferencesStore.LoadAsync();
+            if (!preferences.InitialSetupCompleted) await preferencesStore.SaveAsync(preferences);
             canSaveSize = true;
             if (Environment.GetCommandLineArgs().Contains(StartupRegistration.TrayArgument)
                 && !activationRequested && tray?.Available == true)
                 AppWindow.Hide();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or System.Security.SecurityException)
         {
             await SettingsError("BadSettings");
         }
@@ -195,6 +208,7 @@ public sealed partial class MainWindow
     private async Task ShowPreferences()
     {
         if (busy || dialogOpen) return;
+        if (!canSaveSize) { await SettingsError("BadSettings"); return; }
         CheckBox Option(string key, bool value) => new() { Content = T(key), IsChecked = value };
         var close = Option("CloseToTray", preferences.CloseToTray);
         var favorites = Option("FavoritesFirst", preferences.FavoritesFirst);
@@ -206,9 +220,6 @@ public sealed partial class MainWindow
             auto.IsEnabled = false;
             auto.Content = T("StartupUnavailable");
         }
-#if SYNTHETIC_DESKTOP
-        auto.IsEnabled = false;
-#endif
         string? path = preferences.LauncherPath;
         var pathLabel = new TextBlock { Text = path ?? T("AutoPath"), TextWrapping = TextWrapping.Wrap };
         var pick = new Button { Content = T("PickPath") };
@@ -216,7 +227,7 @@ public sealed partial class MainWindow
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { pick, reset } };
         var panel = new StackPanel { Spacing = 6, Children = { favorites, close, auto,
             new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6),
-                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Outline"] },
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 36, 83, 106)) },
             new TextBlock { Text = "ExboLauncher.exe", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
             pathLabel, actions } };
         if (tray?.Available != true)
@@ -224,7 +235,7 @@ public sealed partial class MainWindow
             close.IsEnabled = false;
             panel.Children.Add(new TextBlock { Text = T("TrayFailure"), TextWrapping = TextWrapping.Wrap });
         }
-        var dialog = Dialog(T("Settings"), new ScrollViewer { Content = panel, MaxHeight = 340 }, T("Save"));
+        var form = new Window { Title = T("Settings") };
         reset.Click += (_, _) =>
         {
             path = null;
@@ -234,7 +245,7 @@ public sealed partial class MainWindow
         {
             try
             {
-                var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(AppWindow.Id);
+                var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(form.AppWindow.Id);
                 picker.FileTypeFilter.Add(".exe");
                 var file = await picker.PickSingleFileAsync();
                 if (file == null) return;
@@ -247,7 +258,17 @@ public sealed partial class MainWindow
                 pathLabel.Text = T("LauncherError");
             }
         };
-        if (await ShowDialog(dialog) != ContentDialogResult.Primary) return;
+        var setup = new Button { Content = T("InitialSetup") };
+        AutomationProperties.SetAutomationId(setup, "InitialSetupButton");
+        setup.Click += async (_, _) =>
+        {
+            if (formWindow != form) return;
+            var applied = await ShowInitialSetup(path, automatic: false);
+            if (applied.HasFlag(SetupOption.Startup)) auto.IsChecked = previous = true;
+            if (applied.HasFlag(SetupOption.CloseToTray)) close.IsChecked = true;
+        };
+        panel.Children.Add(setup);
+        if (!await ShowForm(form, panel, 452)) return;
         busy = true;
         await sizeWrite;
         var next = preferences with
@@ -266,9 +287,10 @@ public sealed partial class MainWindow
                 if (changed) startup.Set(previous);
                 throw;
             }
+            bool reorder = preferences.FavoritesFirst != next.FavoritesFirst;
             preferences = next;
             canSaveSize = true;
-            if (AddButton.IsEnabled) Refresh(Active?.Id);
+            if (reorder && AddButton.IsEnabled) Refresh(SelectedProfile?.Id);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {

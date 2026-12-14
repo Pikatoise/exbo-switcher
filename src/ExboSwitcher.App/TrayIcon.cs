@@ -16,6 +16,8 @@ internal sealed unsafe partial class TrayIcon : IDisposable
 
     internal bool Available { get; private set; }
     internal event Action? Toggle;
+    internal event Action<bool>? MinimizedChanged;
+    private bool minimized;
     internal event Action? Unavailable;
     internal event Action<int, int>? MenuRequested;
 
@@ -56,7 +58,14 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     private static nint Procedure(nint window, uint message, nuint wParam, nint lParam, nuint id, nint context)
     {
         var tray = (TrayIcon)GCHandle.FromIntPtr(context).Target!;
-        if (message == tray.taskbarCreated)
+        const uint wmSize = 0x0005;
+        const nuint sizeMinimized = 1;
+        if (message == wmSize && tray.minimized != (wParam == sizeMinimized))
+        {
+            tray.minimized = wParam == sizeMinimized;
+            tray.MinimizedChanged?.Invoke(tray.minimized);
+        }
+        else if (message == tray.taskbarCreated)
         {
             tray.Register();
         }

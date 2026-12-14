@@ -1,9 +1,15 @@
-param([string]$Executable, [switch]$SyntheticDesktop)
+param([string]$Executable, [switch]$SyntheticDesktop, [switch]$SetupFromTray)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-if (Get-Process ExboSwitcher.App -ErrorAction SilentlyContinue) { throw 'Close the running app first.' }
+if (Get-Process ExboSwitcher.App -ErrorAction SilentlyContinue | Where-Object {
+    !$SyntheticDesktop -or !$_.Path -or $_.Path -notlike "$(Split-Path $PSScriptRoot)\artifacts\publish\*"
+}) { throw 'Close the running app first.' }
 $directory = Join-Path $env:LOCALAPPDATA ExboSwitcher
 if ($SyntheticDesktop) {
+    $directory = Join-Path $directory Demo
+    if ($env:EXBO_DEMO_SESSION) {
+        $directory = Join-Path $directory ([guid]$env:EXBO_DEMO_SESSION).ToString('N')
+    }
     if (!$PSBoundParameters.ContainsKey('Executable')) { $Executable = 'artifacts/demo/win-x64/ExboSwitcher.App.exe' }
 } elseif ((Test-Path "$directory/settings.json") -or (Test-Path "$directory/profiles.dat") -or
     (Test-Path "$directory/profiles.dat.bak") -or (Test-Path "$directory/recovery.dat")) {
@@ -17,7 +23,17 @@ if (!$Executable) {
     $Executable = Join-Path $release.FullName 'ExboSwitcher.App.exe'
 }
 $path = (Resolve-Path -LiteralPath $Executable).Path
-$process = Start-Process -FilePath $path -PassThru
+$showSetup = !(Test-Path "$directory/settings.json") -and !(Test-Path "$directory/profiles.dat") -and
+    !(Test-Path "$directory/profiles.dat*.bak") -and !(Test-Path "$directory/recovery.dat")
+if (Test-Path "$directory/settings.json") {
+    $showSetup = (Get-Content "$directory/settings.json" -Raw | ConvertFrom-Json).InitialSetupCompleted -eq $false
+}
+if ($SetupFromTray) {
+    if (!$SyntheticDesktop -or !$showSetup) { throw 'Use a fresh synthetic session for the tray setup test.' }
+    $process = Start-Process -FilePath $path -ArgumentList '--tray' -PassThru
+} else {
+    $process = Start-Process -FilePath $path -PassThru
+}
 function Wait-WindowState([bool]$visible) {
     for ($i = 0; $i -lt 100; $i++) {
         Start-Sleep -Milliseconds 100
@@ -27,12 +43,22 @@ function Wait-WindowState([bool]$visible) {
     }
     throw "Expected window visibility $visible"
 }
-function Invoke-Control([string]$id, [string]$value) {
+function Invoke-Control([string]$id, [string]$value, [switch]$Owned) {
     $condition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
     for ($i = 0; $i -lt 40; $i++) {
         Start-Sleep -Milliseconds 100
         $root = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+        if ($Owned) {
+            $windows = $root.FindAll([System.Windows.Automation.TreeScope]::Children,
+                [System.Windows.Automation.Condition]::TrueCondition)
+            $child = $windows | Where-Object { $_.Current.NativeWindowHandle -ne 0 -and
+                $_.Current.IsEnabled -and $_.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition) } |
+                Select-Object -First 1
+            if (!$child) { continue }
+            if ($root.Current.IsEnabled) { throw 'Owner is still enabled.' }
+            $root = $child
+        }
         $control = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
         if ($control -and $control.Current.IsEnabled) {
             if ($value) {
@@ -52,14 +78,123 @@ function Restore-FromTray {
     if (!$second.WaitForExit(8000) -or $second.ExitCode -ne 0) { throw 'Second instance did not exit cleanly' }
     Wait-WindowState $true
 }
+if ($SetupFromTray) {
+    Start-Sleep -Seconds 2
+    Restore-FromTray
+}
 Wait-WindowState $true
+if ($showSetup) {
+    if ($SyntheticDesktop) {
+        if ($SetupFromTray) {
+            Invoke-Control CloseButton -Owned
+            if (!(Get-Content "$directory/settings.json" -Raw | ConvertFrom-Json).InitialSetupCompleted) {
+                throw 'Skipping did not persist.'
+            }
+            $original = Get-Content "$directory/runtime/settings.json" -Raw
+            Invoke-Control LauncherButton
+            Invoke-Control SettingsButton
+            Invoke-Control InitialSetupButton -Owned
+            Invoke-Control PrimaryButton
+            Invoke-Control CloseButton
+            if ((Get-Content "$directory/runtime/settings.json" -Raw) -cne $original) {
+                throw 'Cancelling launcher shutdown changed settings.'
+            }
+            Invoke-Control PrimaryButton
+            Invoke-Control PrimaryButton
+            Invoke-Control CloseButton -Owned
+            Write-Output 'Setup from tray, skip, manual setup and close consent passed'
+        } else {
+            Invoke-Control PrimaryButton -Owned
+        }
+        $config = Get-Content "$directory/runtime/settings.json" -Raw | ConvertFrom-Json
+        if ($config.exit_new -ne 0 -or $config.tray -or $config.run_on_start -ne $true) { throw 'Launcher setup failed.' }
+        $startup = 'HKCU:\Software\ExboSwitcherDemo'
+        if ($env:EXBO_DEMO_SESSION) { $startup += '\' + ([guid]$env:EXBO_DEMO_SESSION).ToString('N') }
+        if ((Get-ItemProperty "$startup\Startup").ExboSwitcher -ne ('"' + $path + '" --tray')) {
+            throw 'Synthetic startup registration failed.'
+        }
+    } else {
+        Invoke-Control CloseButton -Owned
+    }
+    if (!(Get-Content "$directory/settings.json" -Raw | ConvertFrom-Json).InitialSetupCompleted) {
+        throw 'Setup decision was not recorded.'
+    }
+    Write-Output 'First-run setup passed'
+}
 if ($SyntheticDesktop) {
     Invoke-Control SwitchButton
     Restore-FromTray
-    Write-Output 'Sign-in to tray passed'
+    $main = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+    $active = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'ActiveProfile')
+    if ($main.FindAll([System.Windows.Automation.TreeScope]::Descendants, $active).Count -ne 1) {
+        throw 'Expected one active profile after sign-in.'
+    }
+    $mark = $main.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $active).Current.BoundingRectangle
+    $menu = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'ProfileMenuButton')
+    $buttons = $main.FindAll([System.Windows.Automation.TreeScope]::Descendants, $menu)
+    $aligned = $shifted = $false
+    foreach ($button in $buttons) {
+        $rect = $button.Current.BoundingRectangle
+        if ([Math]::Abs(($rect.Top + $rect.Bottom) - ($mark.Top + $mark.Bottom)) -le 2) {
+            $shifted = [Math]::Abs($rect.Right - $mark.Left) -le 1
+        } elseif ([Math]::Abs($rect.Right - $mark.Right) -le 1) {
+            $aligned = $true
+        }
+    }
+    if (!$aligned -or !$shifted) { throw 'Incorrect menu position relative to active profile.' }
+    Write-Output 'Sign-in to tray and profile menu alignment passed'
     Invoke-Control ManualButton
     Invoke-Control CloseButton
     Write-Output 'Direct profile sign-in and manual sign-in cancellation passed'
+    Invoke-Control ManualButton
+    Invoke-Control PrimaryButton
+    Wait-WindowState $false
+    $key = 'HKCU:\Software\ExboSwitcherDemo\Software\EBXO'
+    if ($env:EXBO_DEMO_SESSION) {
+        $key = 'HKCU:\Software\ExboSwitcherDemo\' + ([guid]$env:EXBO_DEMO_SESSION).ToString('N') + '\Software\EBXO'
+    }
+    $before = Get-ItemProperty -LiteralPath $key
+    $newId = "demo-$([guid]::NewGuid())"
+    $newAuto = if ($before.EXBO_AUTO -eq 'true') { 'false' } else { 'true' }
+    $newRoot = if ($before.root -eq 'D:\Demo\Updated') { 'C:\Demo\Updated' } else { 'D:\Demo\Updated' }
+    Set-ItemProperty -LiteralPath $key -Name root -Value $newRoot
+    Set-ItemProperty -LiteralPath $key -Name EXBO_AUTO -Value $newAuto
+    Set-ItemProperty -LiteralPath $key -Name EXBO_ESS -Value $newId
+    Restore-FromTray
+    Start-Sleep -Milliseconds 700
+    Set-ItemProperty -LiteralPath $key -Name EXBO_ESS -Value $before.EXBO_ESS
+    Set-ItemProperty -LiteralPath $key -Name EXBO_AUTO -Value $before.EXBO_AUTO
+    Set-ItemProperty -LiteralPath $key -Name root -Value $before.root
+    Invoke-Control SwitchButton
+    Wait-WindowState $false
+    $updated = Get-ItemProperty -LiteralPath $key
+    if ($updated.EXBO_ESS -cne $newId -or $updated.EXBO_AUTO -ne $newAuto -or
+        $updated.root -ne $newRoot -or $updated.EXBO_LOG -cne $before.EXBO_LOG) {
+        throw 'Manual sign-in did not persist updated settings.'
+    }
+    Restore-FromTray
+    Start-Sleep -Milliseconds 500
+    Write-Output 'Manual sign-in refresh passed'
+    Invoke-Control ProfileMenuButton
+    Invoke-Control ManualShortMenuItem
+    Invoke-Control PrimaryButton
+    Wait-WindowState $false
+    Set-ItemProperty -LiteralPath $key -Name EXBO_LOG -Value "Other-$([guid]::NewGuid())"
+    Set-ItemProperty -LiteralPath $key -Name EXBO_ESS -Value "demo-$([guid]::NewGuid())"
+    Restore-FromTray
+    # Dismiss the independent offer to add the other account.
+    Invoke-Control CloseButton
+    Invoke-Control SwitchButton
+    Wait-WindowState $false
+    $original = Get-ItemProperty -LiteralPath $key
+    if ($original.EXBO_LOG -cne $updated.EXBO_LOG -or $original.EXBO_ESS -cne $updated.EXBO_ESS) {
+        throw 'Manual sign-in overwrote the source with a different account.'
+    }
+    Restore-FromTray
+    Start-Sleep -Milliseconds 500
+    Write-Output 'Manual sign-in with a different login preserved the source'
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
     foreach ($id in 'SaveRootButton','CaptureButton','RefreshButton','RevealButton','LoginText','Dates',
         'EditButton','DeleteButton','RootPath') {
@@ -69,9 +204,14 @@ if ($SyntheticDesktop) {
             throw "Unexpected control $id"
         }
     }
+    $originalMark = $main.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $active)
     Invoke-Control ProfileMenuButton
     Invoke-Control EditMenuItem
-    Invoke-Control CloseButton
+    Invoke-Control CloseButton -Owned
+    $afterEdit = $main.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $active)
+    if (!$afterEdit -or ![System.Windows.Automation.Automation]::Compare($originalMark, $afterEdit)) {
+        throw 'Profile list was rebuilt on editor cancellation.'
+    }
     Write-Output 'Card details and editor passed'
 }
 Invoke-Control MoreButton
@@ -83,18 +223,46 @@ Invoke-Control CloseButton
 if (!$process.CloseMainWindow()) { throw 'Close request failed' }
 Restore-FromTray
 Write-Output 'Close to tray and single instance activation passed'
+if ($SyntheticDesktop) {
+    $originalMark = $main.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $active)
+}
 Invoke-Control SettingsButton
-Invoke-Control CloseButton
-# Open the tray context menu and select its last command (Exit).
+Invoke-Control CloseButton -Owned
+if ($SyntheticDesktop) {
+    $afterSettings = $main.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $active)
+    if (!$afterSettings -or ![System.Windows.Automation.Automation]::Compare($originalMark, $afterSettings)) {
+        throw 'Profile list was rebuilt on settings cancellation.'
+    }
+}
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class TrayTest {
     [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
     public static extern bool PostMessageW(IntPtr hwnd, uint message, int wParam, int lParam);
 }
 '@
 $window = $process.MainWindowHandle
+if ($SyntheticDesktop) {
+    Invoke-Control SettingsButton
+    $form = [TrayTest]::GetForegroundWindow()
+    if ($form -eq $window -or !$form -or
+        [System.Windows.Automation.AutomationElement]::FromHandle($form).Current.ProcessId -ne $process.Id) {
+        throw 'Settings window did not receive focus.'
+    }
+    [void][TrayTest]::PostMessageW($form, 0x10, 0, 0)
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $foreground = [TrayTest]::GetForegroundWindow()
+        if ($foreground -eq $window) { break }
+        if ($foreground -ne $form) { throw 'Focus left the app while closing settings.' }
+    } while ($timer.ElapsedMilliseconds -lt 2000)
+    if ($foreground -ne $window) { throw 'Settings did not return focus to the owner.' }
+    Write-Output 'Direct focus return on settings close passed'
+}
+# Open the tray context menu and select its last command (Exit).
 [void][TrayTest]::PostMessageW($window, 0x809A, 0x00640064, 0x1007B)
 Start-Sleep -Milliseconds 700
 [void][TrayTest]::PostMessageW($window, 0x100, 0x26, 1)

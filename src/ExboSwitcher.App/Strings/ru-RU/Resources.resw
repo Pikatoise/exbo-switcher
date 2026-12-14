@@ -57,8 +57,8 @@
   <data name="AutoPath" xml:space="preserve"><value>Автоматический поиск</value></data>
   <data name="PickPath" xml:space="preserve"><value>Выбрать файл</value></data>
   <data name="InvalidPath" xml:space="preserve"><value>Выберите локальный файл ExboLauncher.exe.</value></data>
-  <data name="ManualSwitch" xml:space="preserve"><value>Сменить аккаунт вручную</value></data>
-  <data name="SwitchInfo" xml:space="preserve"><value>Откройте официальный лаунчер и войдите в нужный аккаунт самостоятельно. Приложение не меняет сеанс автоматически.</value></data>
+  <data name="ManualSwitch" xml:space="preserve"><value>Войти вручную и обновить</value></data>
+  <data name="SwitchInfo" xml:space="preserve"><value>Приложение применит настройки профиля и перезапустит лаунчер. После входа вернитесь в EXBO Switcher. Если сеанс изменится, а логин останется прежним, приложение автоматически обновит сеанс, путь установки и настройку автовхода.</value></data>
   <data name="Import" xml:space="preserve"><value>Импорт профиля</value></data>
   <data name="Checking" xml:space="preserve"><value>Проверка</value></data>
   <data name="ImportInfo" xml:space="preserve"><value>Для импорта нужны все четыре параметра EBXO — root, EXBO_LOG, EXBO_AUTO и EXBO_ESS.</value></data>
@@ -78,7 +78,7 @@
   <data name="Selected" xml:space="preserve"><value>Выбрано</value></data>
   <data name="CreateCards" xml:space="preserve"><value>Создать</value></data>
   <data name="SignIn" xml:space="preserve"><value>Войти</value></data>
-  <data name="ManualShort" xml:space="preserve"><value>Войти вручную</value></data>
+  <data name="ManualShort" xml:space="preserve"><value>Войти вручную и обновить</value></data>
   <data name="ContinueSignIn" xml:space="preserve"><value>Продолжить</value></data>
   <data name="RetryOpenInfo" xml:space="preserve"><value>Лаунчер закрылся, но не открылся снова. Повторить запуск? При отмене запись о перезапуске сохранится.</value></data>
   <data name="More" xml:space="preserve"><value>Импорт карточек и перезапуск лаунчера</value></data>
@@ -101,4 +101,29 @@
   <data name="DuplicateCard" xml:space="preserve"><value>Карточка с таким EXBO_ESS уже есть в каталоге или среди выбранных файлов.</value></data>
   <data name="AutoLogin" xml:space="preserve"><value>Автоматический вход</value></data>
   <data name="AutoLoginWriteError" xml:space="preserve"><value>Настройка сохранена в карточке, но записать EXBO_AUTO в реестр не удалось. Проверьте права доступа и тип параметра.</value></data>
+  <data name="ActiveProfile" xml:space="preserve"><value>Активный профиль</value></data>
+  <data name="NewProfile" xml:space="preserve"><value>Обнаружен новый профиль</value></data>
+  <data name="NewProfileBody" xml:space="preserve"><value>В лаунчере используется профиль «{0}». Добавить его в приложение?</value></data>
+  <data name="ChangedProfile" xml:space="preserve"><value>Данные профиля изменились</value></data>
+  <data name="ChangedProfileBody" xml:space="preserve"><value>Данные профиля «{0}» в лаунчере отличаются от сохранённых. Обновить их в приложении?</value></data>
+  <data name="Later" xml:space="preserve"><value>Позже</value></data>
+  <data name="IgnoreProfile" xml:space="preserve"><value>Больше не предлагать</value></data>
+  <data name="RegistryChanged" xml:space="preserve"><value>Данные в лаунчере изменились. Повторите добавление профиля.</value></data>
+  <data name="FormError" xml:space="preserve"><value>Не удалось открыть диалоговое окно.</value></data>
+  <data name="InitialSetup" xml:space="preserve"><value>Первоначальная настройка</value></data>
+  <data name="SetupIntro" xml:space="preserve"><value>Выбирайте профиль в Switcher. Он останется в трее, а EXBO Launcher закроется после запуска игры.</value></data>
+  <data name="SetupSwitcher" xml:space="preserve"><value>EXBO Switcher</value></data>
+  <data name="SetupLauncher" xml:space="preserve"><value>EXBO Launcher</value></data>
+  <data name="SetupExitGame" xml:space="preserve"><value>Автоматически выходить при старте игры</value></data>
+  <data name="SetupDisableTray" xml:space="preserve"><value>Отключить сворачивание в трей при закрытии</value></data>
+  <data name="SetupMissing" xml:space="preserve"><value>Лаунчер не найден. Укажите путь к нему в настройках Switcher.</value></data>
+  <data name="SetupUnavailable" xml:space="preserve"><value>Часть параметров недоступна. Проверьте файл настроек EXBO Launcher.</value></data>
+  <data name="SetupApply" xml:space="preserve"><value>Применить</value></data>
+  <data name="SetupSkip" xml:space="preserve"><value>Пропустить</value></data>
+  <data name="SetupConfirmClose" xml:space="preserve"><value>Для изменения настроек нужно закрыть EXBO Launcher. Закрыть его сейчас?</value></data>
+  <data name="SetupCloseApply" xml:space="preserve"><value>Закрыть и применить</value></data>
+  <data name="SetupExitManually" xml:space="preserve"><value>Лаунчер всё ещё работает. Выйдите из EXBO Launcher через меню в трее и нажмите «Повторить».</value></data>
+  <data name="SetupRetry" xml:space="preserve"><value>Повторить</value></data>
+  <data name="SetupFailed" xml:space="preserve"><value>Не удалось применить настройки. Проверьте доступ к файлам и автозапуску. Если лаунчер работает, закройте его и повторите попытку.</value></data>
+  <data name="SetupRollbackError" xml:space="preserve"><value>Не удалось восстановить все прежние значения. Проверьте настройки EXBO Launcher и автозапуск Switcher.</value></data>
 </root>

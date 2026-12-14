@@ -33,23 +33,23 @@ public sealed partial class MainWindow
     }
 
 #if SYNTHETIC_DESKTOP
-    private readonly EbxoSettings ebxo = new(Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\ExboSwitcherDemo"));
+    private readonly EbxoSettings ebxo = new(Microsoft.Win32.Registry.CurrentUser.CreateSubKey(DemoLauncher.RegistryRoot));
 #else
     private readonly EbxoSettings ebxo = new();
 #endif
 
-    private void ProfileEntered(object sender, PointerRoutedEventArgs args) => SetGearVisible((Grid)sender, true);
+    private void ProfileEntered(object sender, PointerRoutedEventArgs args) => SetProfileMenuVisible((Grid)sender, true);
 
-    private void ProfileExited(object sender, PointerRoutedEventArgs args) => SetGearVisible((Grid)sender, false);
+    private void ProfileExited(object sender, PointerRoutedEventArgs args) => SetProfileMenuVisible((Grid)sender, false);
 
-    private void SetGearVisible(Grid row, bool visible)
+    private void SetProfileMenuVisible(Grid row, bool visible)
     {
-        var gear = row.Children.OfType<Button>().Single();
+        var menuButton = row.Children.OfType<Button>().Single();
         if (systemSettings.AnimationsEnabled)
-            gear.OpacityTransition ??= new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) };
-        else gear.OpacityTransition = null;
-        gear.IsHitTestVisible = visible;
-        gear.Opacity = visible ? 1 : 0;
+            menuButton.OpacityTransition ??= new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) };
+        else menuButton.OpacityTransition = null;
+        menuButton.IsHitTestVisible = visible;
+        menuButton.Opacity = visible ? 1 : 0;
     }
 
     private void ProfileContext(UIElement sender, ContextRequestedEventArgs args)
@@ -71,7 +71,7 @@ public sealed partial class MainWindow
             AutomationProperties.SetAutomationId(entry, label + "MenuItem");
             entry.Click += (_, _) =>
             {
-                if (!busy && Active?.Id == row.Value.Id) action();
+                if (!busy && SelectedProfile?.Id == row.Value.Id) action();
             };
             menu.Items.Add(entry);
         }

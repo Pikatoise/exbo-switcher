@@ -3,6 +3,10 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 $path = (Resolve-Path $Executable).Path
 $settings = Join-Path $env:LOCALAPPDATA 'ExboSwitcher/Demo/settings.json'
+if ($env:EXBO_DEMO_SESSION) {
+    $session = ([guid]$env:EXBO_DEMO_SESSION).ToString('N')
+    $settings = Join-Path $env:LOCALAPPDATA "ExboSwitcher/Demo/$session/settings.json"
+}
 if (Test-Path $settings) { throw 'Use a demo installation without existing settings.' }
 if (Get-Process ExboSwitcher.App -ErrorAction SilentlyContinue | Where-Object Path -eq $path) {
     throw 'Close the demo first.'
@@ -60,7 +64,22 @@ try {
     Assert-CompactWindow
     $minimum = $root.Current.BoundingRectangle
     $resize = $root.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
-    $resize.Resize($minimum.Width * 3.2, 100)
+    Add-Type -TypeDefinition @"
+using System.Runtime.InteropServices;
+public static class DemoBounds {
+    [DllImport("user32.dll")] public static extern uint GetDpiForWindow(System.IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool GetClientRect(System.IntPtr hwnd, out Rect rect);
+    public struct Rect { public int left, top, right, bottom; }
+}
+"@
+    $client = New-Object DemoBounds+Rect
+    [void][DemoBounds]::GetClientRect($demo.MainWindowHandle, [ref]$client)
+    $scale = [DemoBounds]::GetDpiForWindow($demo.MainWindowHandle) / 96.0
+    $threshold = $minimum.Width - $client.right + [Math]::Ceiling(562 * $scale)
+    $resize.Resize($threshold - 1, $minimum.Height)
+    Start-Sleep -Milliseconds 500
+    Assert-CompactWindow
+    $resize.Resize($threshold, $minimum.Height)
     Start-Sleep -Milliseconds 500
     if (!(Find-WindowControl SwitchButton)) { throw 'Details did not return.' }
     $resize.Resize(100, 100)

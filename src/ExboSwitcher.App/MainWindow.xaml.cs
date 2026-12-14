@@ -10,10 +10,12 @@ using Windows.System;
 
 namespace ExboSwitcher.App;
 
-public sealed class ProfileRow(Profile profile)
+public sealed class ProfileRow(Profile profile, string? activeLabel = null)
 {
     public Profile Value => profile;
     public string Name => profile.Name;
+    public Visibility ActiveVisibility => activeLabel == null ? Visibility.Collapsed : Visibility.Visible;
+    public string ActiveLabel => activeLabel ?? "";
     public string Star => profile.Favorite ? "★ " : "";
     public SolidColorBrush Marker => new(profile.Color switch
     {
@@ -43,7 +45,7 @@ public sealed partial class MainWindow : Window
             MoreButton.IsEnabled = !value;
         }
     }
-    private Profile? Active => (Profiles.SelectedItem as ProfileRow)?.Value;
+    private Profile? SelectedProfile => (Profiles.SelectedItem as ProfileRow)?.Value;
     private string T(string key)
     {
 #if SYNTHETIC_DESKTOP
@@ -73,7 +75,8 @@ public sealed partial class MainWindow : Window
         AppWindow.TitleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
         AutoLogin.Content = T("AutoLogin");
         SwitchButton.Content = T("ApplyRoot");
-        ManualButton.Content = T("ManualShort");
+        ManualButton.Content = new TextBlock { Text = T("ManualShort"), TextWrapping = TextWrapping.Wrap,
+            TextAlignment = TextAlignment.Center };
         RestartButton.Content = T("Restart");
         ImportButton.Content = T("Import");
         NoteLabel.Text = T("Note");
@@ -86,13 +89,25 @@ public sealed partial class MainWindow : Window
         SetupDesktop();
         AutomationProperties.SetName(MoreButton, T("More"));
         ToolTipService.SetToolTip(MoreButton, T("More"));
+        bool externalFocus = false;
         Activated += (_, args) =>
         {
-            if (args.WindowActivationState != WindowActivationState.Deactivated)
+            if (args.WindowActivationState == WindowActivationState.Deactivated)
+            {
+                externalFocus = !dialogOpen && !busy && !minimized && AppWindow.IsVisible;
+                return;
+            }
+            // Check before queuing: dialogOpen can be reset before the callback runs.
+            bool reload = (externalFocus || pendingManual != null) && !dialogOpen && !checkingOpen && !busy;
+            externalFocus = false;
+            if (reload)
                 DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
                 {
-                    if (!exiting && Root.IsLoaded && initialized && !busy && !dialogOpen && AddButton.IsEnabled)
-                        await Run(service.LoadAsync, loading: true);
+                    if (!minimized && !checkingOpen && !exiting && Root.IsLoaded && initialized && !busy && !dialogOpen && AddButton.IsEnabled)
+                    {
+                        if (pendingManual != null) await CheckOpening();
+                        else await Run(service.LoadAsync, loading: true);
+                    }
                 });
         };
     }
@@ -105,18 +120,18 @@ public sealed partial class MainWindow : Window
             InitializeWindowSize();
             await CheckRestart();
         }
-        await Run(service.LoadAsync, loading: true);
+        await CheckOpening();
     }
 
-    private async Task Run(Func<Task<Result>> operation, bool loading = false, bool adding = false,
+    private async Task<bool> Run(Func<Task<Result>> operation, bool loading = false, bool adding = false,
         Guid? selectId = null)
     {
-        if (busy) return;
+        if (busy) return false;
         busy = true;
         Root.IsHitTestVisible = false;
         try
         {
-            var id = Active?.Id;
+            var id = SelectedProfile?.Id;
             var result = await operation();
             if (result == Result.Unreadable)
             {
@@ -131,8 +146,9 @@ public sealed partial class MainWindow : Window
                 ImportButton.IsEnabled = AddButton.IsEnabled = Search.IsEnabled = Profiles.IsEnabled = true;
                 Retry.Visibility = Visibility.Collapsed;
                 if (adding || selectId.HasValue) Search.Text = "";
+                registrySnapshot = ebxo.ReadSettings();
                 Refresh(adding ? service.Profiles.LastOrDefault()?.Id : selectId ?? id);
-                return;
+                return true;
             }
             string message = T(result switch
             {
@@ -154,6 +170,7 @@ public sealed partial class MainWindow : Window
             }
             else await new ContentDialog { XamlRoot = Root.XamlRoot, Title = T("Error"),
                 Content = message, CloseButtonText = T("Close") }.ShowAsync();
+            return false;
         }
         finally
         {
@@ -162,24 +179,37 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private bool refreshingProfiles;
+
     private void Refresh(Guid? id)
     {
+        var previousId = SelectedProfile?.Id;
+        var activeId = RegistryProfileId();
         var rows = service.Search(Search.Text, preferences.FavoritesFirst)
-            .Select(p => new ProfileRow(p)).ToArray();
-        Profiles.ItemsSource = rows;
-        Profiles.SelectedItem = rows.FirstOrDefault(r => r.Value.Id == id) ?? rows.FirstOrDefault();
+            .Select(p => new ProfileRow(p, p.Id == activeId ? T("ActiveProfile") : null)).ToArray();
+        // Rebinding clears the selection temporarily. Render only the final selection.
+        refreshingProfiles = true;
+        try
+        {
+            Profiles.ItemsSource = rows;
+            Profiles.SelectedItem = rows.FirstOrDefault(r => r.Value.Id == id) ?? rows.FirstOrDefault();
+        }
+        finally { refreshingProfiles = false; }
         if (Profiles.SelectedItem is not null) Profiles.ScrollIntoView(Profiles.SelectedItem);
-        ShowDetails();
+        ShowDetails(previousId != SelectedProfile?.Id);
     }
 
     private void SearchChanged(object sender, TextChangedEventArgs e)
     {
-        if (!busy && Root.IsLoaded && Search.IsEnabled) Refresh(Active?.Id);
+        if (!busy && Root.IsLoaded && Search.IsEnabled) Refresh(SelectedProfile?.Id);
     }
 
-    private void Selected(object sender, SelectionChangedEventArgs e) => ShowDetails();
+    private void Selected(object sender, SelectionChangedEventArgs e)
+    {
+        if (!refreshingProfiles) ShowDetails(animate: true);
+    }
 
-    private void ShowDetails()
+    private void ShowDetails(bool animate)
     {
         var row = Profiles.SelectedItem as ProfileRow;
         EmptyPanel.Visibility = row is null ? Visibility.Visible : Visibility.Collapsed;
@@ -196,7 +226,7 @@ public sealed partial class MainWindow : Window
         Alias.Text = item.Name;
         AutoLogin.IsChecked = item.Card.Reusable;
         SwitchButton.Content = T("ApplyRoot");
-        AnimateDetails();
+        if (animate) AnimateDetails();
         Favorite.Content = item.Favorite ? "★" : "☆";
         ModifiedDate.Text = $"{T("Modified")}   {item.Modified.ToLocalTime():dd.MM.yyyy HH:mm}";
         Note.Text = item.Note.Length == 0 ? T("NoNote") : item.Note;
@@ -211,7 +241,7 @@ public sealed partial class MainWindow : Window
 
     private async void AutoLoginClick(object sender, RoutedEventArgs e)
     {
-        if (Active is not { } profile) return;
+        if (SelectedProfile is not { } profile) return;
         var enabled = AutoLogin.IsChecked == true;
         if (!busy && !dialogOpen && enabled != profile.Card.Reusable)
         {
@@ -224,24 +254,24 @@ public sealed partial class MainWindow : Window
             });
             if (writeFailed) await Notice(T("AutoLogin"), T("AutoLoginWriteError"));
         }
-        AutoLogin.IsChecked = Active?.Card.Reusable == true;
+        AutoLogin.IsChecked = SelectedProfile?.Card.Reusable == true;
     }
 
     private async void Toggle(object sender, RoutedEventArgs e)
     {
-        if (Active is { } item) await Run(() => service.ToggleFavoriteAsync(item.Id));
+        if (SelectedProfile is { } item) await Run(() => service.ToggleFavoriteAsync(item.Id));
     }
 
     private async void Delete(object sender, RoutedEventArgs e)
     {
-        if (busy || Active is not { } item) return;
+        if (busy || SelectedProfile is not { } item) return;
         var dialog = Dialog(T("DeleteTitle"), item.Name + "\n\n" + T("Confirm"), T("Delete"));
         if (await ShowDialog(dialog) == ContentDialogResult.Primary)
             await Run(() => service.DeleteAsync(item.Id));
     }
 
     private async void Add(object sender, RoutedEventArgs e) => await Editor(null);
-    private async void Edit(object sender, RoutedEventArgs e) => await Editor(Active);
+    private async void Edit(object sender, RoutedEventArgs e) => await Editor(SelectedProfile);
     private async void UseRow(object sender, DoubleTappedRoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: ProfileRow row })
@@ -253,20 +283,22 @@ public sealed partial class MainWindow : Window
 
     private async void ListKey(object sender, KeyRoutedEventArgs e)
     {
-        if (e.Key == VirtualKey.Enter && Active is { } item)
+        if (e.Key == VirtualKey.Enter && SelectedProfile is { } item)
         {
             e.Handled = true;
             await ApplyProfile(item);
         }
     }
 
-    private async Task Editor(Profile? item)
+    private async Task Editor(Profile? item, bool automatic = false)
     {
         if (busy || dialogOpen) return;
-        (string Root, EbxoCard Card)? source = item == null ? ebxo.ReadSettings() : (item.EbxoRoot, item.Card);
+        (string Root, EbxoCard Card)? source = item != null
+            ? (item.EbxoRoot, item.Card)
+            : automatic ? registrySnapshot : ebxo.ReadSettings();
         if (source is not { } settings)
         {
-            await Notice(T("Error"), T("RegistryReadError"));
+            if (!automatic) await Notice(T("Error"), T("RegistryReadError"));
             return;
         }
         if (item == null)
@@ -274,21 +306,31 @@ public sealed partial class MainWindow : Window
             var (match, target, card) = service.MatchRegistryCard(settings.Card);
             if (match == RegistryMatch.Duplicate)
             {
-                await Notice(T("Add"), T("ProfileExists"));
+                if (!automatic) await Notice(T("Add"), T("ProfileExists"));
                 return;
             }
+            if (automatic && preferences.IsIgnored(settings.Card.Id)) return;
+            if (target == null && automatic &&
+                !await Offer(T("NewProfile"), string.Format(T("NewProfileBody"), settings.Card.Name), T("Save"), settings.Card.Id))
+                return;
             if (target != null)
             {
                 var message = T(match switch
                 {
-                    RegistryMatch.ByName => "UpdateByName",
+                    RegistryMatch.ByName => automatic ? "ChangedProfileBody" : "UpdateByName",
                     RegistryMatch.ById => "UpdateById",
                     RegistryMatch.Split => "UpdateSplit",
                     _ => throw new InvalidOperationException()
                 });
-                var prompt = Dialog(T("UpdateProfile"), string.Format(message, target.Name, settings.Card.Name), T("Update"));
-                if (await ShowDialog(prompt) == ContentDialogResult.Primary)
-                    await Run(() => service.SaveCardAsync(target, settings.Root, card), selectId: target.Id);
+                var body = string.Format(message, target.Name, settings.Card.Name);
+                bool confirmed = automatic
+                    ? await Offer(T("ChangedProfile"), body, T("Update"), card.Id)
+                    : await ShowDialog(Dialog(T("UpdateProfile"), body, T("Update"))) == ContentDialogResult.Primary;
+                if (confirmed && await RegistryUnchanged(settings))
+                {
+                    if (await Run(() => service.SaveCardAsync(target, settings.Root, card), selectId: target.Id))
+                        await SetIgnored(card.Id, false);
+                }
                 return;
             }
         }
@@ -302,15 +344,16 @@ public sealed partial class MainWindow : Window
         color.SelectedIndex = (int)(item?.Color ?? ProfileColor.Blue);
         var fields = new StackPanel { Spacing = 10, Children = { name, color, note } };
         if (item == null) fields.Children.Insert(1, autoLogin);
-        var dialog = Dialog(T(item is null ? "Add" : "Edit"), new ScrollViewer { Content = fields,
-            MaxHeight = Math.Max(160, Root.ActualHeight - 208) }, T("Save"));
-        void Validate() => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(name.Text);
-        name.TextChanged += (_, _) => Validate();
-        Validate();
-        if (await ShowDialog(dialog) != ContentDialogResult.Primary) return;
+        var form = new Window { Title = T(item is null ? "Add" : "Edit") };
+        if (!await ShowForm(form, fields, item == null ? 488 : 440, name)) return;
+        if (item == null && !await RegistryUnchanged(settings)) return;
         var selected = (ProfileColor)color.SelectedIndex;
-        await Run(() => item is null ? service.AddAsync(settings.Root,
+        if (item != null && name.Text.Trim() == item.Name && note.Text.Trim() == item.Note && selected == item.Color)
+            return;
+        bool saved = await Run(() => item is null ? service.AddAsync(settings.Root,
             settings.Card with { Reusable = autoLogin.IsChecked == true }, note.Text, selected)
             : service.EditAsync(item.Id, name.Text, note.Text, selected), adding: item is null);
+        if (saved && item == null)
+            await SetIgnored(settings.Card.Id, false);
     }
 }

@@ -53,7 +53,7 @@ public sealed partial class MainWindow
         // The extended title bar reserves one physical pixel along the top of the client area.
         int frameHeight = AppWindow.Size.Height - AppWindow.ClientSize.Height + 1;
         var border = FrameBorder.BorderThickness;
-        bool compact = width - frameWidth < (720 + border.Left + border.Right) * scale;
+        bool compact = width - frameWidth < (560 + border.Left + border.Right) * scale;
         if (compact != (ProfilePane.Visibility == Visibility.Collapsed))
         {
             ProfilePane.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;

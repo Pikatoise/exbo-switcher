@@ -12,7 +12,7 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-        gate = new InstanceGate(() => queue.TryEnqueue(() => window?.BringForward()));
+        gate = new InstanceGate(() => queue.TryEnqueue(() => window?.OpenFromUser()));
         if (!gate.Primary)
         {
             gate.Dispose();
@@ -22,13 +22,18 @@ public partial class App : Application
         var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ExboSwitcher");
 #if SYNTHETIC_DESKTOP
         directory = Path.Combine(directory, "Demo");
+        if (Guid.TryParse(Environment.GetEnvironmentVariable("EXBO_DEMO_SESSION"), out var session))
+            directory = Path.Combine(directory, session.ToString("N"));
 #endif
+        var preferences = new Infrastructure.PreferencesStore(directory);
         var protector = new Infrastructure.UserProtector();
         var store = new Infrastructure.AccountStore(directory, protector);
 #if SYNTHETIC_DESKTOP
-        var launcher = new DemoLauncher();
+        var launcher = new DemoLauncher(directory);
+        var startup = new Infrastructure.StartupRegistration(Environment.ProcessPath!, launcher.Branch);
 #else
         var launcher = new Infrastructure.LauncherService();
+        var startup = new Infrastructure.StartupRegistration(Environment.ProcessPath!);
 #endif
         var journal = new Infrastructure.RestartJournal(directory, protector);
         var accounts = new Core.AccountService(store, TimeProvider.System);
@@ -53,9 +58,9 @@ public partial class App : Application
         }).GetAwaiter().GetResult();
 #endif
         window = new MainWindow(accounts,
-            new Infrastructure.PreferencesStore(directory), launcher, new Infrastructure.RegFileImporter(),
+            preferences, launcher, new Infrastructure.RegFileImporter(),
             new Core.LauncherRestart(launcher, journal), journal,
-            new Infrastructure.StartupRegistration(Environment.ProcessPath!));
+            startup);
         window.Closed += (_, _) => gate.Dispose();
 #if SYNTHETIC_DESKTOP
         window.Title = "EXBO Switcher · Демо";

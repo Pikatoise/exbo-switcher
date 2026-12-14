@@ -49,4 +49,20 @@ public sealed class StartupRegistration(string executable, string branch = @"Sof
             key?.DeleteValue(ValueName, false);
         }
     }
+
+    public void EnableForSetup(Core.SetupChanges changes)
+    {
+        if (Enabled) return;
+        Set(true);
+        changes.Record(() =>
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(branch, writable: true);
+            var current = key?.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (current == null) return;
+            if (current as string != Command || key!.GetValueKind(ValueName) != RegistryValueKind.String)
+                throw new IOException("Startup changed.");
+            key.DeleteValue(ValueName);
+        });
+        if (!Enabled) throw new IOException("Startup verification failed.");
+    }
 }

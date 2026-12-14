@@ -59,10 +59,6 @@ try {
     foreach ($release in $releases) {
         $previous = $release.FullName
         if ($release.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected link: $previous" }
-        if (Get-Process ExboSwitcher.App -ErrorAction SilentlyContinue |
-            Where-Object Path -eq (Join-Path $previous 'ExboSwitcher.App.exe')) {
-            throw 'Close the published app before replacing it.'
-        }
         foreach ($item in Get-ChildItem -LiteralPath $previous -Force -Recurse) {
             if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
                 (!$item.PSIsContainer -and $item.FullName.Substring($previous.Length + 1).Replace('\','/') -notin $inventory)) {
@@ -84,6 +80,10 @@ try {
         if ($command -in @("`"$oldExe`"", "`"$oldExe`" --tray")) {
             $newExe = Join-Path $output 'ExboSwitcher.App.exe'
             Set-ItemProperty -LiteralPath $runKey -Name ExboSwitcher -Value "`"$newExe`" --tray"
+        }
+        if (Get-Process ExboSwitcher.App -ErrorAction SilentlyContinue | Where-Object Path -eq $oldExe) {
+            Write-Verbose "Keeping running release: $previous"
+            continue
         }
         Remove-Item -LiteralPath $previous -Recurse -Force
     }

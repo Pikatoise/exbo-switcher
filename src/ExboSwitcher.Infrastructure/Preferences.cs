@@ -6,6 +6,8 @@ namespace ExboSwitcher.Infrastructure;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record Preferences
 {
+    // Existing settings predate the setup prompt.
+    public bool InitialSetupCompleted { get; init; } = true;
     public bool CloseToTray { get; init; } = true;
     public bool FavoritesFirst { get; init; } = true;
     // Accept retired keys in older settings without writing them back.
@@ -20,6 +22,23 @@ public sealed record Preferences
     [JsonIgnore]
     public bool Notifications => false;
     public bool MaskLogin { get; init; } = true;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? IgnoredProfileHashes { get; init; }
+
+    private static string HashId(string id) => Convert.ToHexString(
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(id)));
+
+    public bool IsIgnored(string id) => IgnoredProfileHashes?.Contains(HashId(id)) == true;
+
+    public Preferences WithIgnored(string id, bool ignored)
+    {
+        if (IsIgnored(id) == ignored) return this;
+        var hashes = new HashSet<string>(IgnoredProfileHashes ?? [], StringComparer.Ordinal);
+        if (ignored) hashes.Add(HashId(id));
+        else hashes.Remove(HashId(id));
+        return this with { IgnoredProfileHashes = hashes.Count == 0 ? null : hashes.ToArray() };
+    }
+
     public string? LauncherPath { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? WindowWidth { get; init; }
@@ -33,6 +52,24 @@ internal partial class PreferencesJson : JsonSerializerContext;
 public sealed class PreferencesStore(string directory)
 {
     private readonly string path = Path.Combine(directory, "settings.json");
+    // Capture before synthetic profile seeding or any first-run writes.
+    private readonly bool existing = HasUserData(directory);
+
+    private static bool HasUserData(string folder)
+    {
+        try
+        {
+            return File.Exists(Path.Combine(folder, "settings.json")) ||
+                File.Exists(Path.Combine(folder, "profiles.dat")) ||
+                File.Exists(Path.Combine(folder, "recovery.dat")) ||
+                Directory.EnumerateFiles(folder, "profiles.dat*.bak").Any();
+        }
+        catch (DirectoryNotFoundException) { return false; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return true;
+        }
+    }
 
     public async Task<Preferences> LoadAsync()
     {
@@ -42,8 +79,8 @@ public sealed class PreferencesStore(string directory)
             return await JsonSerializer.DeserializeAsync(input, PreferencesJson.Default.Preferences)
                 ?? throw new JsonException();
         }
-        catch (FileNotFoundException) { return new(); }
-        catch (DirectoryNotFoundException) { return new(); }
+        catch (FileNotFoundException) { return new() { InitialSetupCompleted = existing }; }
+        catch (DirectoryNotFoundException) { return new() { InitialSetupCompleted = existing }; }
     }
 
     public async Task SaveAsync(Preferences preferences)

@@ -26,7 +26,7 @@
           </ListView.ItemContainerStyle>
           <ListView.ItemTemplate>
             <DataTemplate x:DataType="local:ProfileRow">
-              <Grid ColumnDefinitions="*,32" Padding="12,0" MinHeight="48" Background="Transparent"
+              <Grid ColumnDefinitions="*,32,Auto" Padding="12,0" MinHeight="48" Background="Transparent"
                     PointerEntered="ProfileEntered" PointerExited="ProfileExited" ContextRequested="ProfileContext">
                 <Grid ColumnDefinitions="4,Auto,*" Padding="0,0,8,0" Background="Transparent"
                       DoubleTapped="UseRow">
@@ -38,8 +38,11 @@
                         Opacity="0" IsHitTestVisible="False" Click="ProfileMenuClick"
                         AutomationProperties.AutomationId="ProfileMenuButton"
                         AutomationProperties.Name="Меню профиля" ToolTipService.ToolTip="Меню профиля">
-                  <FontIcon Glyph="&#xE713;" FontSize="14"/>
+                  <FontIcon Glyph="&#xE700;" FontSize="16"/>
                 </Button>
+                <FontIcon Grid.Column="2" Glyph="&#xE73E;" FontSize="14" Foreground="#43C38E"
+                      Width="32" DoubleTapped="UseRow" Visibility="{x:Bind ActiveVisibility}" AutomationProperties.AutomationId="ActiveProfile"
+                      AutomationProperties.Name="{x:Bind ActiveLabel}"/>
               </Grid>
             </DataTemplate>
           </ListView.ItemTemplate>
@@ -81,14 +84,14 @@
           <TextBlock x:Name="Hint" TextAlignment="Center" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
           <Button x:Name="Retry" Click="LoadedWindow" HorizontalAlignment="Center" Visibility="Collapsed"/>
         </StackPanel>
-        <Grid x:Name="Details" Visibility="Collapsed" Margin="24,10,24,20" RowDefinitions="Auto,*,Auto" RowSpacing="14">
+        <Grid x:Name="Details" Visibility="Collapsed" Margin="16,10,16,20" RowDefinitions="Auto,*,Auto" RowSpacing="14">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" BorderBrush="{StaticResource Outline}" BorderThickness="0,0,0,1" Padding="0,0,0,16">
             <TextBlock x:Name="Alias" FontSize="30" FontWeight="SemiLight" TextTrimming="CharacterEllipsis"/>
             <Button Grid.Column="1" x:Name="Favorite" FontSize="20" Background="Transparent" Click="Toggle"/>
           </Grid>
           <ScrollViewer Grid.Row="1">
             <StackPanel Spacing="12">
-              <TextBlock x:Name="Status" Foreground="{StaticResource Accent}"/>
+              <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="{StaticResource Accent}"/>
               <TextBlock x:Name="ModifiedDate" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
               <CheckBox x:Name="AutoLogin" Click="AutoLoginClick"/>
               <TextBlock x:Name="NoteLabel" Margin="0,12,0,0" FontWeight="SemiBold"/>
@@ -96,11 +99,13 @@
             </StackPanel>
           </ScrollViewer>
           <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
-            <Button x:Name="ManualButton" Click="UseSelected" HorizontalAlignment="Stretch" Height="44"/>
+            <Button x:Name="ManualButton" Padding="4,0" Click="UseSelected" HorizontalAlignment="Stretch" Height="44"/>
             <Button Grid.Column="1" x:Name="SwitchButton" Click="ApplySelected" Style="{StaticResource Primary}"/>
           </Grid>
         </Grid>
       </Grid>
+      <Border x:Name="FormShade" Grid.RowSpan="2" Grid.ColumnSpan="2" Background="#47000000"
+              Visibility="Collapsed" IsHitTestVisible="False"/>
     </Grid>
   </Border>
 </Window>

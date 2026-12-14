@@ -5,6 +5,57 @@ namespace ExboSwitcher.Core.Tests;
 public class AccountTests
 {
     [Theory]
+    [InlineData("Alpha", "old", null)]
+    [InlineData("Beta", "old", Result.LoginMismatch)]
+    [InlineData("Beta", "new", Result.LoginMismatch)]
+    [InlineData("Alpha", "taken", Result.DuplicateCard)]
+    [InlineData("Alpha", "", null)]
+    [InlineData("ALPHA", "new", Result.Success)]
+    public async Task ManualRefreshOnlyUpdatesTheAppliedAccount(string name, string id, Result? expected)
+    {
+        var store = new MemoryStore();
+        var accounts = new AccountService(store, TimeProvider.System);
+        await accounts.LoadAsync();
+        await accounts.AddAsync(@"C:\Old", new("Alpha", false, "old"), "note", ProfileColor.Green);
+        await accounts.AddAsync(@"C:\Other", new("Beta", true, "taken"), "", ProfileColor.Red);
+        await accounts.ToggleFavoriteAsync(accounts.Profiles[0].Id);
+        var before = await store.LoadAsync();
+        var applied = before.Profiles[0];
+        var snapshot = (@"D:\New", new EbxoCard(name, true, id));
+        Assert.Null(await accounts.RefreshManualAsync(applied, null, () => snapshot));
+        Assert.Null(await accounts.RefreshManualAsync(applied, (applied.EbxoRoot, applied.Card), () => snapshot));
+        Assert.Equal(expected, await accounts.RefreshManualAsync(applied, snapshot, () => snapshot));
+        if (expected != Result.Success)
+        {
+            Assert.Same(before, await store.LoadAsync());
+            return;
+        }
+        await accounts.LoadAsync();
+        Assert.Equal(applied with { Card = new("Alpha", true, "new"), EbxoRoot = @"D:\New",
+            Modified = accounts.Profiles[0].Modified }, accounts.Profiles[0]);
+        Assert.Equal(before.Profiles[1], accounts.Profiles[1]);
+    }
+
+    [Fact]
+    public async Task ManualRefreshRejectsStaleRegistryOrProfile()
+    {
+        var accounts = new AccountService(new MemoryStore(), TimeProvider.System);
+        await accounts.LoadAsync();
+        await accounts.AddAsync(@"C:\Old", new("Alpha", false, "old"), "", ProfileColor.Green);
+        var applied = Assert.Single(accounts.Profiles);
+        var snapshot = (@"D:\New", new EbxoCard("Alpha", true, "new"));
+        Assert.Null(await accounts.RefreshManualAsync(applied, snapshot,
+            () => (@"D:\New", new("Alpha", true, "newer"))));
+        Assert.Equal(Result.LoginMismatch, await accounts.RefreshManualAsync(applied, snapshot,
+            () => (@"D:\New", new("Beta", true, "new"))));
+        Assert.Equal(applied, Assert.Single(accounts.Profiles));
+        await accounts.EditAsync(applied.Id, "Alpha", "edited", ProfileColor.Blue);
+        Assert.Equal(Result.Conflict, await accounts.RefreshManualAsync(applied, snapshot, () => snapshot));
+        await accounts.DeleteAsync(applied.Id);
+        Assert.Equal(Result.Missing, await accounts.RefreshManualAsync(applied, snapshot, () => snapshot));
+    }
+
+    [Theory]
     [InlineData("aLPHA", "id-A", RegistryMatch.Duplicate, "Alpha")]
     [InlineData("aLPHA", "id-a", RegistryMatch.ByName, "Alpha")]
     [InlineData("Gamma", "id-B", RegistryMatch.ById, "Beta")]

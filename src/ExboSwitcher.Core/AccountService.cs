@@ -103,6 +103,25 @@ public sealed class AccountService(IAccountStore store, TimeProvider clock)
         });
     }
 
+    // A null result keeps the manual sign-in pending until the next activation.
+    public async Task<Result?> RefreshManualAsync(Profile applied, (string Root, EbxoCard Card)? snapshot,
+        Func<(string Root, EbxoCard Card)?> readSettings)
+    {
+        var currentProfile = Profiles.FirstOrDefault(p => p.Id == applied.Id);
+        if (currentProfile == null) return Result.Missing;
+        if (currentProfile != applied) return Result.Conflict;
+        if (snapshot is not { } observed) return null;
+        if (!StringComparer.OrdinalIgnoreCase.Equals(observed.Card.Name, applied.Card.Name))
+            return Result.LoginMismatch;
+        if (observed.Card.Id == applied.Card.Id || !observed.Card.IsValid ||
+            !InstallationRoot.IsValid(observed.Root)) return null;
+        var latest = readSettings();
+        if (latest is { } changed && !StringComparer.OrdinalIgnoreCase.Equals(changed.Card.Name, applied.Card.Name))
+            return Result.LoginMismatch;
+        if (latest != observed) return null;
+        return await SaveCardAsync(applied, observed.Root, observed.Card with { Name = applied.Name });
+    }
+
     public Task<Result> SaveCardAsync(Profile expected, string root, EbxoCard card) =>
         ChangeAsync(expected.Id, p =>
         {

@@ -55,7 +55,7 @@ public sealed partial class LauncherService : ILauncherControl
     {
         if (!IsValid(path)) return false;
         var result = await OpenResolvedAsync(path);
-        return result is LauncherResult.Started or LauncherResult.Activated or LauncherResult.AlreadyRunning;
+        return result is LauncherResult.Started or LauncherResult.AlreadyRunning;
     }
 
     private struct WindowSearch

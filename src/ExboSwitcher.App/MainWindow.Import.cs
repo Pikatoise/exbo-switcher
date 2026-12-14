@@ -7,8 +7,6 @@ namespace ExboSwitcher.App;
 public sealed partial class MainWindow
 {
     private readonly IRegFileImporter importer;
-    private readonly SwitchAccountService switcher;
-    private readonly ISessionOperations sessions;
 
     private async void ImportFiles(object sender, RoutedEventArgs args)
     {
@@ -33,7 +31,7 @@ public sealed partial class MainWindow
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            await Notice("Import", T("ImportUnreadable"));
+            await Notice(T("Import"), T("ImportUnreadable"));
             return;
         }
         finally
@@ -47,7 +45,7 @@ public sealed partial class MainWindow
     }
 
     private Task<ContentDialogResult> Notice(string title, string text) =>
-        ShowDialog(new ContentDialog { XamlRoot = Root.XamlRoot, Title = T(title),
+        ShowDialog(new ContentDialog { XamlRoot = Root.XamlRoot, Title = title,
             Content = text, CloseButtonText = T("Close") });
 
     private async Task<ImportCard[]> Preview(List<(string File, ImportInspection Inspection)> results)
@@ -59,47 +57,41 @@ public sealed partial class MainWindow
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
         panel.Children.Add(summary);
         var dialog = Dialog(T("Import"), panel, T("CreateCards"));
-        var fields = new List<(CheckBox Enabled, TextBox Name, string Login, TextBlock Warning)>();
-        var stored = service.Profiles.Select(p => p.Login).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var firstFiles = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var fields = new List<(CheckBox Enabled, TextBox Name, string Root, EbxoCard Card)>();
+        var storedIds = service.Profiles.Select(p => p.Card.Id).ToHashSet(StringComparer.Ordinal);
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
         ImportCard[] SelectedCards() => fields.Where(f => f.Enabled.IsChecked == true)
-            .Select(f => new ImportCard(f.Name.Text.Trim(), f.Login)).ToArray();
+            .Select(f => new ImportCard(f.Name.Text.Trim(), null, f.Root, f.Card)).ToArray();
 
         void Validate()
         {
             var cards = SelectedCards();
             var existing = service.Profiles.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var repeats = cards.GroupBy(c => c.Login!, StringComparer.OrdinalIgnoreCase)
-                .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var field in fields)
-                field.Warning.Visibility = field.Enabled.IsChecked == true && repeats.Contains(field.Login)
-                    ? Visibility.Visible : Visibility.Collapsed;
-            bool valid = cards.All(c => c.Name.Length > 0 && existing.Add(c.Name));
-            dialog.IsPrimaryButtonEnabled = valid && cards.Length > 0 && repeats.Count == 0;
-            summary.Text = repeats.Count > 0 ? T("ImportRepeatedLogin") :
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            bool repeatedId = cards.Any(c => !ids.Add(c.Card.Id));
+            bool valid = !repeatedId && cards.All(c => c.Name.Length > 0 && existing.Add(c.Name));
+            dialog.IsPrimaryButtonEnabled = valid && cards.Length > 0;
+            summary.Text = repeatedId ? T("DuplicateCard") :
                 valid ? $"{T("Selected")} {cards.Length} / {results.Count}" : T("NameConflict");
         }
         for (int index = 0; index < results.Count; index++)
         {
             var row = results[index];
             string caption = $"{index + 1}. {row.File}";
-            if (row.Inspection.Login is not { } login || stored.Contains(login))
+            if (row.Inspection is not { Status: ImportStatus.Valid, Card: { } card, EbxoRoot: { } root } ||
+                storedIds.Contains(card.Id))
             {
-                string key = row.Inspection.Status == ImportStatus.Valid ? "DuplicateLogin" : "Import" + row.Inspection.Status;
-                list.Children.Add(new TextBlock { Text = caption + " — " + T(key),
-                    TextWrapping = TextWrapping.Wrap });
+                string key = row.Inspection.Status == ImportStatus.Valid ? "DuplicateCard" : "Import" + row.Inspection.Status;
+                list.Children.Add(new TextBlock { Text = caption + " — " + T(key), TextWrapping = TextWrapping.Wrap });
                 continue;
             }
-            bool first = firstFiles.TryAdd(login, index + 1);
+            caption += "\n" + root + "\n" + T(card.Reusable ? "Reusable" : "SingleUse");
+            bool first = seenIds.Add(card.Id);
             var enabled = new CheckBox { Content = new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap },
                 IsChecked = first, MaxWidth = 350 };
-            var name = new TextBox { MaxLength = 80, PlaceholderText = T("Name"), IsEnabled = first };
-            var warning = new TextBlock { Text = T("ImportRepeatedLogin"), TextWrapping = TextWrapping.Wrap };
-            fields.Add((enabled, name, login, warning));
+            var name = new TextBox { Text = card.Name, MaxLength = 80, PlaceholderText = T("Name"), IsEnabled = first };
+            fields.Add((enabled, name, root, card));
             list.Children.Add(enabled);
-            if (!first) list.Children.Add(new TextBlock { Text = $"{T("ImportSameLogin")} {firstFiles[login]}",
-                TextWrapping = TextWrapping.Wrap });
-            list.Children.Add(warning);
             list.Children.Add(name);
             enabled.Click += (_, _) =>
             {
@@ -114,63 +106,35 @@ public sealed partial class MainWindow
 
     private async void UseSelected(object sender, RoutedEventArgs args)
     {
-        if (Active is { } profile) await UseProfile(profile);
+        if (busy || dialogOpen || Active is not { } profile) return;
+        var start = Dialog(T("ManualSwitch"), profile.Name + "\n\n" + T("SwitchInfo"), T("OpenLauncher"));
+        if (await ShowDialog(start) == ContentDialogResult.Primary) await Launch();
     }
 
-    private async Task UseProfile(Profile profile, bool restartLauncher = false)
+    private async void ApplySelected(object sender, RoutedEventArgs args)
+    {
+        if (Active is { } profile) await ApplyProfile(profile);
+    }
+
+    private async Task ApplyProfile(Profile profile)
     {
         if (busy || dialogOpen || !AddButton.IsEnabled) return;
         busy = true;
         SwitchButton.IsEnabled = false;
-        SwitchOutcome outcome;
         try
         {
-            var start = Dialog(T(restartLauncher ? "SignIn" : "ManualSwitch"),
-                profile.Name + "\n\n" + T(restartLauncher ? "ApplyInfo" : "SwitchInfo"),
-                T(restartLauncher ? "ContinueSignIn" : "OpenLauncher"));
-            if (await ShowDialog(start) != ContentDialogResult.Primary) return;
-
-            async Task<bool> Confirm(Profile target, LauncherResult? result)
-            {
-                string message = target.Name + "\n\n" + T("ConfirmUse");
-                if (result == LauncherResult.AlreadyRunning) message += "\n\n" + T("LauncherRunning");
-                var dialog = Dialog(T("ManualSwitch"), message, T("SignedIn"));
-                return await ShowDialog(dialog) == ContentDialogResult.Primary;
-            }
-
-            async Task<bool> RetryOpen()
-            {
-                BringForward();
-                var prompt = Dialog(T("SignIn"), T("RetryOpenInfo"), T("OpenLauncher"));
-                return await ShowDialog(prompt) == ContentDialogResult.Primary;
-            }
-
-            outcome = restartLauncher
-                ? await sessions.ApplyAsync(profile.Id, preferences.LauncherPath, ConfirmForce, RetryOpen,
-                    target => Confirm(target, null))
-                : await switcher.SwitchAsync(profile.Id, preferences.LauncherPath, (target, result) => Confirm(target, result));
-            if (outcome.Restart is { } failure) await HandleRestart(failure);
+            var result = await restart.ApplyCardAsync(preferences.LauncherPath, ConfirmForce,
+                async () => await service.ApplyCardAsync(profile, ebxo) == Result.Success);
+            Refresh(profile.Id);
+            if (result == RestartResult.RootWriteFailed) await Notice(T("ApplyRoot"), T("RootError"));
+            else if (result == RestartResult.Pending) await Notice(T("ApplyRoot"), T("PendingRestart"));
+            else if (await HandleRestart(result) == RestartResult.Opened && tray?.Available == true)
+                AppWindow.Hide();
         }
         finally
         {
             busy = false;
             SwitchButton.IsEnabled = true;
-        }
-        switch (outcome.Status)
-        {
-            case SwitchStatus.Confirmed:
-                Refresh(profile.Id);
-                break;
-            case SwitchStatus.LauncherUnavailable:
-                var key = outcome.Launcher == LauncherResult.Missing ? "LauncherMissing" : "LauncherError";
-                var error = Dialog(T("ManualSwitch"), T(key), T("Settings"));
-                if (await ShowDialog(error) == ContentDialogResult.Primary) await ShowPreferences();
-                break;
-            case SwitchStatus.MissingProfile:
-            case SwitchStatus.SaveFailed:
-                await Notice("ManualSwitch", T("UseFailed"));
-                await Run(service.LoadAsync, loading: true);
-                break;
         }
     }
 }

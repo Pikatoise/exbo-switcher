@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 using ExboSwitcher.Core;
 using Microsoft.Win32;
 
@@ -50,10 +49,7 @@ public sealed partial class LauncherService : ILauncherService
                     var actual = candidate.MainModule?.FileName;
                     if (actual == null) return LauncherResult.Failed;
                     if (!StringComparer.OrdinalIgnoreCase.Equals(actual, path)) continue;
-                    var window = candidate.MainWindowHandle;
-                    if (window == 0) return LauncherResult.AlreadyRunning;
-                    if (IsIconic(window) != 0) ShowWindowAsync(window, 9);
-                    return SetForegroundWindow(window) != 0 ? LauncherResult.Activated : LauncherResult.AlreadyRunning;
+                    return LauncherResult.AlreadyRunning;
                 }
             }
             finally
@@ -73,11 +69,4 @@ public sealed partial class LauncherService : ILauncherService
             return LauncherResult.Failed;
         }
     });
-
-    [LibraryImport("user32.dll")]
-    private static partial int IsIconic(nint hwnd);
-    [LibraryImport("user32.dll")]
-    private static partial int ShowWindowAsync(nint hwnd, int command);
-    [LibraryImport("user32.dll")]
-    private static partial int SetForegroundWindow(nint hwnd);
 }

@@ -7,7 +7,12 @@ internal sealed class InstanceGate : IDisposable
 
     public InstanceGate(Action activate)
     {
-        signal = new EventWaitHandle(false, EventResetMode.AutoReset, "ExboSwitcher.Activate.v1",
+#if SYNTHETIC_DESKTOP
+        const string name = "ExboSwitcher.Demo.Activate.v1";
+#else
+        const string name = "ExboSwitcher.Activate.v1";
+#endif
+        signal = new EventWaitHandle(false, EventResetMode.AutoReset, name,
             new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = true }, out bool primary);
         if (primary)
             listener = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => activate(), null, Timeout.Infinite, false);

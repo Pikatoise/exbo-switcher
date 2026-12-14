@@ -1,7 +1,7 @@
 namespace ExboSwitcher.Core;
 
 public sealed record LauncherIdentity(int Pid, long StartedUtc, string Path);
-public enum RestartResult { Opened, OpenFailed, Missing, Ambiguous, Cancelled, Changed, CloseFailed, Retry, Pending, Failed }
+public enum RestartResult { Opened, OpenFailed, Missing, Ambiguous, Cancelled, Changed, CloseFailed, Retry, Pending, Failed, Closed, RootWriteFailed }
 
 public interface ILauncherControl
 {
@@ -24,29 +24,45 @@ public sealed class LauncherRestart(ILauncherControl control, IRecoveryStore rec
     private readonly SemaphoreSlim gate = new(1);
 
     public Task<RestartResult> RestartAsync(string? selected, Func<Task<bool>> consent) =>
+        StopAsync(selected, consent, reopen: true);
+
+    public Task<RestartResult> CloseAsync(string? selected, Func<Task<bool>> consent) =>
+        StopAsync(selected, consent, reopen: false);
+
+    public Task<RestartResult> ApplyCardAsync(string? selected, Func<Task<bool>> consent, Func<Task<bool>> writeCard) =>
+        StopAsync(selected, consent, reopen: true, writeCard: writeCard);
+
+    private Task<RestartResult> StopAsync(string? selected, Func<Task<bool>> consent, bool reopen,
+        Func<Task<bool>>? writeCard = null) =>
         Execute(async () =>
         {
             if (recovery.Read() != null) return RestartResult.Pending;
             var path = control.Locate(selected);
             if (path == null) return RestartResult.Missing;
             var process = control.Find(path);
+            if (!reopen && process == null) return RestartResult.Closed;
             if (process == null)
+            {
+                if (writeCard != null && !await writeCard()) return RestartResult.RootWriteFailed;
                 return await control.OpenExactAsync(path) ? RestartResult.Opened : RestartResult.OpenFailed;
+            }
 
-            recovery.Begin(path);
+            RestartResult Abort(RestartResult result) => reopen ? Finish(result) : result;
+            if (reopen) recovery.Begin(path);
             if (!await control.CloseAsync(process, false))
             {
                 var remaining = control.Find(path);
                 if (remaining != null)
                 {
-                    if (remaining != process) return Finish(RestartResult.Changed);
-                    if (!await consent()) return Finish(RestartResult.Cancelled);
-                    if (control.Find(path) != process) return Finish(RestartResult.Changed);
+                    if (remaining != process) return Abort(RestartResult.Changed);
+                    if (!await consent()) return Abort(RestartResult.Cancelled);
+                    if (control.Find(path) != process) return Abort(RestartResult.Changed);
                     if (!await control.CloseAsync(process, true)) return RestartResult.CloseFailed;
                 }
             }
-            if (control.Find(path) != null) return Finish(RestartResult.Changed);
-            return await Reopen(path);
+            if (control.Find(path) != null) return Abort(RestartResult.Changed);
+            if (writeCard != null && !await writeCard()) return Abort(RestartResult.RootWriteFailed);
+            return reopen ? await Reopen(path) : RestartResult.Closed;
         });
 
     public Task<RestartResult> RecoverAsync(string? selected, bool reopen) =>

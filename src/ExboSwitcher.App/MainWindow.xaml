@@ -19,16 +19,27 @@
           <ListView.ItemContainerStyle>
             <Style TargetType="ListViewItem">
               <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+              <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+              <Setter Property="Padding" Value="0"/>
               <Setter Property="MinHeight" Value="48"/>
             </Style>
           </ListView.ItemContainerStyle>
           <ListView.ItemTemplate>
             <DataTemplate x:DataType="local:ProfileRow">
-              <Grid ColumnDefinitions="4,*,Auto" ColumnSpacing="12" Margin="0,8" Background="Transparent"
-                    DoubleTapped="UseRow" ContextRequested="ProfileContext">
-                <Rectangle Fill="{x:Bind Marker}" Height="22"/>
-                <TextBlock Grid.Column="1" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Grid.Column="2" Text="{x:Bind Star}" Foreground="{StaticResource Accent}"/>
+              <Grid ColumnDefinitions="*,32" Padding="12,0" MinHeight="48" Background="Transparent"
+                    PointerEntered="ProfileEntered" PointerExited="ProfileExited" ContextRequested="ProfileContext">
+                <Grid ColumnDefinitions="4,Auto,*" Padding="0,0,8,0" Background="Transparent"
+                      DoubleTapped="UseRow">
+                  <Rectangle Fill="{x:Bind Marker}" Height="22"/>
+                  <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="{x:Bind Star}" VerticalAlignment="Center" Foreground="{x:Bind Marker}"/>
+                  <TextBlock Grid.Column="2" Text="{x:Bind Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </Grid>
+                <Button Grid.Column="1" Width="32" Height="32" Padding="0"
+                        Opacity="0" IsHitTestVisible="False" Click="ProfileMenuClick"
+                        AutomationProperties.AutomationId="ProfileMenuButton"
+                        AutomationProperties.Name="Меню профиля" ToolTipService.ToolTip="Меню профиля">
+                  <FontIcon Glyph="&#xE713;" FontSize="14"/>
+                </Button>
               </Grid>
             </DataTemplate>
           </ListView.ItemTemplate>
@@ -48,7 +59,6 @@
               </Button.Flyout>
             </Button>
           </Grid>
-          <Button x:Name="CaptureButton" Command="{x:Bind Sessions.SaveSessionCommand}" HorizontalAlignment="Stretch" Height="34"/>
         </StackPanel>
         <Button Grid.Row="4" Margin="14" x:Name="AddButton" Click="Add" Style="{StaticResource Primary}">
           <StackPanel Orientation="Horizontal" Spacing="10">
@@ -71,33 +81,23 @@
           <Button x:Name="Retry" Click="LoadedWindow" HorizontalAlignment="Center" Visibility="Collapsed"/>
         </StackPanel>
         <Grid Grid.Row="1" x:Name="Details" Visibility="Collapsed" Margin="24,10,24,20" RowDefinitions="Auto,*,Auto" RowSpacing="14">
-          <Grid ColumnDefinitions="*,Auto" BorderBrush="{StaticResource Outline}" BorderThickness="0,0,0,1" Padding="0,0,0,16">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" BorderBrush="{StaticResource Outline}" BorderThickness="0,0,0,1" Padding="0,0,0,16">
             <TextBlock x:Name="Alias" FontSize="30" FontWeight="SemiLight" TextTrimming="CharacterEllipsis"/>
-            <Button Grid.Column="1" x:Name="Favorite" FontSize="20" Background="Transparent" Foreground="{StaticResource Accent}" Click="Toggle"/>
+            <Button Grid.Column="1" x:Name="Favorite" FontSize="20" Background="Transparent" Click="Toggle"/>
           </Grid>
           <ScrollViewer Grid.Row="1">
             <StackPanel Spacing="12">
               <TextBlock x:Name="Status" Foreground="{StaticResource Accent}"/>
-              <Grid x:Name="LoginRow" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBlock x:Name="LoginText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                <Button x:Name="RevealButton" Grid.Column="1" Click="RevealLogin"/>
-              </Grid>
-              <TextBlock x:Name="Dates" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+              <TextBlock x:Name="ModifiedDate" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+              <CheckBox x:Name="AutoLogin" Click="AutoLoginClick"/>
               <TextBlock x:Name="NoteLabel" Margin="0,12,0,0" FontWeight="SemiBold"/>
               <TextBlock x:Name="Note" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
             </StackPanel>
           </ScrollViewer>
-          <StackPanel Grid.Row="2" Spacing="12">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-              <Button x:Name="EditButton" Padding="9,5" Click="Edit"/>
-              <Button x:Name="RefreshButton" Padding="9,5" Grid.Column="1" Command="{x:Bind Sessions.RefreshSessionCommand}"/>
-              <Button Grid.Column="2" x:Name="DeleteButton" Padding="9,5" Click="Delete"/>
-            </Grid>
-            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-              <Button x:Name="ManualButton" Click="UseSelected" HorizontalAlignment="Stretch" Height="44"/>
-              <Button Grid.Column="1" x:Name="SwitchButton" Command="{x:Bind Sessions.SignInCommand}" Style="{StaticResource Primary}"/>
-            </Grid>
-          </StackPanel>
+          <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="8">
+            <Button x:Name="ManualButton" Click="UseSelected" HorizontalAlignment="Stretch" Height="44"/>
+            <Button Grid.Column="1" x:Name="SwitchButton" Click="ApplySelected" Style="{StaticResource Primary}"/>
+          </Grid>
         </Grid>
       </Grid>
     </Grid>

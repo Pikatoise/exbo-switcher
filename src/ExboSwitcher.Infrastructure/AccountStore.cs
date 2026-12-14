@@ -56,21 +56,20 @@ public sealed class AccountStore(string directory, IDataProtector protector) : I
             {
                 var doc = JsonSerializer.Deserialize(plain, StorageJson.Default.Document);
                 if (doc is not { Version: 1 or 2 or 3, Profiles: not null } || doc.Revision == Guid.Empty ||
-                    doc.Profiles.Any(p => p is null || !p.IsValid) ||
-                    doc.Profiles.DistinctBy(p => p.Id).Count() != doc.Profiles.Length)
+                    doc.Profiles.Any(p => p is null))
                     throw new UnreadableCatalogException();
-                // Older formats carry no manual confirmation. Upgrade on the next successful write.
-                if (doc.Version < 3)
-                    for (int i = 0; i < doc.Profiles.Length; i++)
-                    {
-                        var profile = doc.Profiles[i];
-                        doc.Profiles[i] = profile with { Login = doc.Version == 1 ? null : profile.Login,
-                            LoginConfirmedAt = null };
-                    }
+
+                // Legacy root-only and label-only entries cannot be applied as EBXO cards.
+                var profiles = doc.Profiles.Where(p => p.Card != null && p.EbxoRoot != null).ToArray();
+                if (profiles.Any(p => !p.IsValid) || profiles.DistinctBy(p => p.Id).Count() != profiles.Length ||
+                    profiles.DistinctBy(p => p.Card.Id).Count() != profiles.Length)
+                    throw new UnreadableCatalogException();
                 var logins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                if (doc.Profiles.Any(p => p.Login != null && !logins.Add(p.Login)))
+                if (profiles.Any(p => p.Login != null && !logins.Add(p.Login)))
                     throw new UnreadableCatalogException();
-                return new(doc.Revision, Array.AsReadOnly(doc.Profiles));
+                var catalog = new Catalog(doc.Revision, Array.AsReadOnly(profiles));
+                if (profiles.Length != doc.Profiles.Length) Write(file, Encrypt(catalog), null);
+                return catalog;
             }
             finally { CryptographicOperations.ZeroMemory(plain); }
         }
@@ -85,17 +84,21 @@ public sealed class AccountStore(string directory, IDataProtector protector) : I
         using var lease = Acquire();
         var old = ReadCurrent();
         if (old.Revision != expectedRevision) throw new CatalogConflictException();
-        var plain = JsonSerializer.SerializeToUtf8Bytes(new Document(3, next.Revision, [.. next.Profiles]),
-            StorageJson.Default.Document);
-        byte[] encrypted;
-        try { encrypted = protector.Protect(plain); }
-        finally { CryptographicOperations.ZeroMemory(plain); }
-
+        if (next.Profiles.Any(p => !p.IsValid)) throw new InvalidDataException();
+        var encrypted = Encrypt(next);
         var ids = next.Profiles.Select(p => p.Id).ToHashSet();
         bool removed = old.Profiles.Any(p => !ids.Contains(p.Id));
         if (removed) Write(Backup, encrypted);
         Write(path, encrypted, removed ? null : Backup);
     });
+
+    private byte[] Encrypt(Catalog next)
+    {
+        var plain = JsonSerializer.SerializeToUtf8Bytes(new Document(3, next.Revision, [.. next.Profiles]),
+            StorageJson.Default.Document);
+        try { return protector.Protect(plain); }
+        finally { CryptographicOperations.ZeroMemory(plain); }
+    }
 
     public Task<Catalog> RestoreBackupAsync() => Task.Run(() =>
     {

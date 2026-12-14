@@ -7,7 +7,7 @@ public sealed class RestartTests
     private sealed class Fixture : ILauncherControl, IRecoveryStore
     {
         public LauncherIdentity? Running = new(12, 34, "synthetic");
-        public bool Block, RejectOpen, DenyWrite, Ambiguous;
+        public bool CloseOnly, Block, RejectOpen, DenyWrite, Ambiguous;
         public int Closed, Forced, Opened;
         public string? Entry;
 
@@ -16,7 +16,8 @@ public sealed class RestartTests
         public Task<bool> CloseAsync(LauncherIdentity process, bool force)
         {
             Assert.Equal(Running, process);
-            Assert.Equal("synthetic", Entry);
+            if (CloseOnly) Assert.Null(Entry);
+            else Assert.Equal("synthetic", Entry);
             if (force) Forced++;
             else Closed++;
             if (!Block || force) Running = null;
@@ -38,6 +39,51 @@ public sealed class RestartTests
 
         public void Clear() => Entry = null;
         public string? Read() => Entry;
+    }
+
+    [Theory]
+    [InlineData(false, false, false, RestartResult.Closed)]
+    [InlineData(true, false, false, RestartResult.Closed)]
+    [InlineData(true, true, false, RestartResult.Cancelled)]
+    [InlineData(true, true, true, RestartResult.Closed)]
+    public async Task CloseNeverSchedulesOrStartsLauncher(bool running, bool block, bool consent, RestartResult expected)
+    {
+        var f = new Fixture { CloseOnly = true, Block = block, DenyWrite = true };
+        if (!running) f.Running = null;
+        var service = new LauncherRestart(f, f);
+        Assert.Equal(expected, await service.CloseAsync("synthetic", () => Task.FromResult(consent)));
+        Assert.Equal(running ? 1 : 0, f.Closed);
+        Assert.Equal(block && consent ? 1 : 0, f.Forced);
+        Assert.Equal(0, f.Opened);
+        Assert.Null(f.Entry);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CardIsWrittenOnlyAfterConfirmedClose(bool consent)
+    {
+        var f = new Fixture { Block = true };
+        int writes = 0;
+        var result = await new LauncherRestart(f, f).ApplyCardAsync("synthetic", () => Task.FromResult(consent), () =>
+        {
+            Assert.Null(f.Running);
+            Assert.Equal(0, f.Opened);
+            writes++;
+            return Task.FromResult(true);
+        });
+        Assert.Equal(consent ? RestartResult.Opened : RestartResult.Cancelled, result);
+        Assert.Equal(consent ? 1 : 0, writes);
+    }
+
+    [Fact]
+    public async Task PendingRestartAndMissingLauncherSkipCardWrite()
+    {
+        var f = new Fixture();
+        var restart = new LauncherRestart(f, f);
+        Assert.Equal(RestartResult.Missing, await restart.ApplyCardAsync(null, Unexpected, Unexpected));
+        f.Entry = "synthetic";
+        Assert.Equal(RestartResult.Pending, await restart.ApplyCardAsync("synthetic", Unexpected, Unexpected));
     }
 
     private static Task<bool> Unexpected() => throw new InvalidOperationException();
@@ -121,7 +167,7 @@ public sealed class RestartTests
     {
         var accounts = new AccountService(new AccountTests.MemoryStore(), TimeProvider.System);
         await accounts.LoadAsync();
-        await accounts.AddAsync("Alpha", "", ProfileColor.Blue);
+        await accounts.AddAsync(@"C:\Seed", new("Alpha", true, "Alpha"), "", ProfileColor.Blue);
         var switcher = new SwitchAccountService(accounts, new AccountTests.FakeLauncher());
         return (accounts, switcher, new SessionOperations(accounts, switcher, new LauncherRestart(f, f)));
     }
@@ -154,7 +200,7 @@ public sealed class RestartTests
     {
         var f = new Fixture();
         var (accounts, _, sessions) = await Setup(f);
-        var input = new LoginCapture(" Synthetic ", " Name ", " Note ", ProfileColor.Green);
+        var input = new LoginCapture(" Synthetic ", @"C:\Test", new("Name", true, "capture"), " Note ", ProfileColor.Green);
         Assert.DoesNotContain("Synthetic", input.ToString());
         Assert.Equal(Result.Success, await sessions.CaptureAsync(input));
         var added = accounts.Profiles.Last();
@@ -163,7 +209,7 @@ public sealed class RestartTests
         Assert.Equal("Note", added.Note);
         Assert.NotNull(added.LoginConfirmedAt);
         Assert.Null(added.LastUsed);
-        Assert.Equal(Result.DuplicateLogin, await sessions.CaptureAsync(input with { Login = "synthetic" }));
+        Assert.Equal(Result.DuplicateLogin, await sessions.CaptureAsync(input with { Login = "synthetic", Card = new("Name", true, "other") }));
         await accounts.ToggleFavoriteAsync(added.Id);
         var target = accounts.Profiles.Last();
         Assert.Equal(Result.Conflict, await sessions.CaptureAsync(input, added));

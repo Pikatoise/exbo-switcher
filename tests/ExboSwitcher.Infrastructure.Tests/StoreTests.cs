@@ -16,30 +16,111 @@ public sealed class StoreTests : IDisposable
     private AccountService Create() => new(new AccountStore(folder, new UserProtector()), TimeProvider.System);
     public void Dispose() => Directory.Delete(folder, true);
 
+    [Fact]
+    public async Task IncompleteImportsAreRejectedAndFullCardsPersist()
+    {
+        var service = await Seed();
+        Assert.Equal(Result.Invalid, await service.ImportCardsAsync([new("Partial", null, @"D:\Other", null!)]));
+        var card = new EbxoCard("Imported", false, "id");
+        Assert.Equal(Result.Invalid, await service.ImportCardsAsync([new("Invalid", null, @"..\Bad", card)]));
+        Assert.Equal(Result.Success, await service.ImportCardsAsync([new("Imported", null, @"D:\Other", card)]));
+        var original = service.Profiles[2];
+        Assert.Equal(Result.Success, await service.SaveCardAsync(original, @"D:\Updated", card));
+        Assert.Equal(Result.Conflict, await service.SaveCardAsync(original, @"C:\Stale", card));
+        Assert.Equal(Result.Success, await service.LoadAsync());
+        Assert.Equal(@"D:\Updated", service.Profiles[2].EbxoRoot);
+        Assert.Equal(card, service.Profiles[2].Card);
+    }
+
+    [Fact]
+    public async Task ApplyingRenamedCardWritesItsCurrentNameToExboLog()
+    {
+        var service = await Seed();
+        var original = service.Profiles[0];
+        Assert.Equal(Result.Success, await service.EditAsync(original.Id, "  Новая карточка  ", "", original.Color));
+        Assert.Equal(Result.Success, await service.LoadAsync());
+        var branch = @"Software\ExboSwitcherTests-" + Guid.NewGuid().ToString("N");
+        using var hive = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(branch);
+        try
+        {
+            Assert.Equal(Result.Success, await service.ApplyCardAsync(service.Profiles[0], new EbxoSettings(hive)));
+            using var key = hive.OpenSubKey(@"Software\EBXO")!;
+            Assert.Equal("Новая карточка", key.GetValue("EXBO_LOG"));
+            Assert.Equal(original.Card.Id, key.GetValue("EXBO_ESS"));
+        }
+        finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(branch); }
+    }
+
+    private sealed class Writer : IEbxoCardSettings
+    {
+        public bool Allow;
+        public int Calls;
+        public bool TryWriteCard(string root, EbxoCard card)
+        {
+            Assert.Equal(@"C:\Test", root);
+            Assert.Equal("Renamed", card.Name);
+            Calls++;
+            return Allow;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EbxoIdentityAndUsageSurviveReload(bool reusable)
+    {
+        var service = await Seed();
+        var card = new EbxoCard("Test", reusable, "unique");
+        Assert.Equal(Result.Success, await service.SaveCardAsync(service.Profiles[0], @"C:\Test", card));
+        Assert.Equal(Result.DuplicateCard, await service.ImportCardsAsync([new("Other", null, @"C:\Test", card)]));
+        Assert.Equal(Result.DuplicateCard, await service.SaveCardAsync(service.Profiles[1], @"C:\Test", card));
+        Assert.Equal(Result.Success, await service.EditAsync(service.Profiles[0].Id, "Renamed", "", 0));
+        var writer = new Writer();
+        Assert.Equal(Result.StorageError, await service.ApplyCardAsync(service.Profiles[0], writer));
+        Assert.Null(service.Profiles[0].LastUsed);
+        writer.Allow = true;
+        Assert.Equal(Result.Success, await service.ApplyCardAsync(service.Profiles[0], writer));
+        service = Create();
+        Assert.Equal(Result.Success, await service.LoadAsync());
+        Assert.Equal(reusable, service.Profiles[0].Card.Reusable);
+        Assert.NotNull(service.Profiles[0].LastUsed);
+        Assert.Equal(Result.Success, await service.ApplyCardAsync(service.Profiles[0], writer));
+        Assert.Equal(3, writer.Calls);
+        Assert.Equal(2, service.Profiles.Count);
+    }
+
     private async Task<AccountService> Seed()
     {
         var service = Create();
         Assert.Equal(Result.Success, await service.LoadAsync());
-        Assert.Equal(Result.Success, await service.AddAsync("SyntheticName", "PrivateNote", 0));
-        Assert.Equal(Result.Success, await service.AddAsync("Second", "", 0));
+        Assert.Equal(Result.Success, await service.AddAsync(@"C:\Seed", new("SyntheticName", true, "SyntheticName"), "PrivateNote", 0));
+        Assert.Equal(Result.Success, await service.AddAsync(@"C:\Seed", new("Second", true, "Second"), "", 0));
         return service;
     }
 
-    [Fact]
-    public async Task VersionTwoGainsEncryptedConfirmationOnlyAfterExplicitCapture()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MigrationDropsOnlyIncompleteCardsAndIgnoresOldUsageLocks(bool restore)
     {
         var protector = new UserProtector();
         var bytes = protector.Protect("""
-            {"Version":2,"Revision":"6069dbb5-f644-4196-a979-69a39b55b89b","Profiles":[
+            {"Version":3,"Revision":"6069dbb5-f644-4196-a979-69a39b55b89b","Profiles":[
               {"Id":"17750f18-34a4-460a-a63e-d1a72785b553","Name":"First","Note":"","Color":1,
-               "Login":"SyntheticLabel","Favorite":true,"Created":"2026-01-01T00:00:00Z","Modified":"2026-01-01T00:00:00Z"}]}
+               "EbxoRoot":"C:\\Test","Card":{"Name":"First","Reusable":false,"Id":"a"},"Consumed":true,
+               "Login":"SyntheticLabel","Favorite":true,"Created":"2026-01-01T00:00:00Z","Modified":"2026-01-01T00:00:00Z"},
+              {"Id":"17750f18-34a4-460a-a63e-d1a72785b554","Name":"Old","EbxoRoot":"D:\\Old"},
+              {"Id":"17750f18-34a4-460a-a63e-d1a72785b555","Name":"Label"}]}
             """u8.ToArray());
-        File.WriteAllBytes(FilePath, bytes);
+        File.WriteAllBytes(restore ? FilePath + ".bak" : FilePath, bytes);
         var service = Create();
-        Assert.Equal(Result.Success, await service.LoadAsync());
+        Assert.Equal(Result.Success, restore ? await service.RestoreAsync() : await service.LoadAsync());
         var original = Assert.Single(service.Profiles);
         Assert.Null(original.LoginConfirmedAt);
-        Assert.Equal(bytes, File.ReadAllBytes(FilePath));
+        Assert.DoesNotContain("Old", Encoding.UTF8.GetString(protector.Unprotect(File.ReadAllBytes(FilePath))));
+        Assert.False(original.Card.Reusable);
+        if (restore)
+            Assert.Equal(File.ReadAllBytes(FilePath), File.ReadAllBytes(FilePath + ".bak"));
         Assert.Equal(Result.Success, await service.CaptureAsync(new("syntheticlabel"), original));
         Assert.True(File.ReadAllBytes(FilePath).AsSpan().IndexOf("SyntheticLabel"u8) < 0);
         Assert.Equal(Result.Success, await service.LoadAsync());
@@ -65,7 +146,7 @@ public sealed class StoreTests : IDisposable
             Assert.False(bytes.AsSpan().IndexOf("SyntheticName"u8) >= 0);
             Assert.False(bytes.AsSpan().IndexOf("PrivateNote"u8) >= 0);
         }
-        await first.AddAsync("Third", "", 0);
+        await first.AddAsync(@"C:\Seed", new("Third", true, "Third"), "", 0);
         Assert.Equal(Result.Conflict, await second.DeleteAsync(second.Profiles.First().Id));
     }
 
@@ -75,7 +156,7 @@ public sealed class StoreTests : IDisposable
         var service = await Seed();
         File.WriteAllText(FilePath, "broken");
         Assert.Equal(Result.Unreadable, await service.LoadAsync());
-        Assert.Equal(Result.Unreadable, await service.AddAsync("Third", "", 0));
+        Assert.Equal(Result.Unreadable, await service.AddAsync(@"C:\Seed", new("Third", true, "Third"), "", 0));
         Assert.Equal("broken", File.ReadAllText(FilePath));
         Assert.Equal(Result.Success, await service.RestoreAsync());
         Assert.Equal("SyntheticName", Assert.Single(service.Profiles).Name);

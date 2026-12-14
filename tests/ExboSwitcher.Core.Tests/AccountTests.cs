@@ -4,6 +4,51 @@ namespace ExboSwitcher.Core.Tests;
 
 public class AccountTests
 {
+    [Theory]
+    [InlineData("aLPHA", "id-A", RegistryMatch.Duplicate, "Alpha")]
+    [InlineData("aLPHA", "id-a", RegistryMatch.ByName, "Alpha")]
+    [InlineData("Gamma", "id-B", RegistryMatch.ById, "Beta")]
+    [InlineData("ALPHA", "id-B", RegistryMatch.Split, "Beta")]
+    [InlineData("Gamma", "id-b", RegistryMatch.None, null)]
+    public async Task RegistryMatchesAreReadOnlyUntilConfirmed(string name, string id, RegistryMatch expected,
+        string? targetName)
+    {
+        var store = new MemoryStore();
+        var accounts = new AccountService(store, TimeProvider.System);
+        await accounts.LoadAsync();
+        foreach (var label in new[] { "Alpha", "Beta" })
+        {
+            await accounts.AddAsync(@"C:\Old", new(label, false, "id-" + label[0]), "note", ProfileColor.Red);
+            await accounts.ToggleFavoriteAsync(accounts.Profiles.Last().Id);
+        }
+        var before = await store.LoadAsync();
+        var input = new EbxoCard(name, true, id);
+        var (match, target, card) = accounts.MatchRegistryCard(input);
+        Assert.Equal(expected, match);
+        Assert.Equal(targetName, target?.Name);
+        Assert.Same(before, await store.LoadAsync());
+        if (match is RegistryMatch.Duplicate or RegistryMatch.None) return;
+
+        Assert.NotNull(target);
+        var expectedName = expected == RegistryMatch.Split ? "Beta" : name;
+        Assert.Equal(Result.Success, await accounts.SaveCardAsync(target, @"D:\New", card));
+        await accounts.LoadAsync();
+        var updated = accounts.Profiles.Single(p => p.Id == target.Id);
+        Assert.Equal(target with
+        {
+            Name = expectedName, Card = input with { Name = expectedName },
+            EbxoRoot = @"D:\New", Modified = updated.Modified
+        }, updated);
+        Assert.True(updated.Modified >= target.Modified);
+        Assert.Equal(before.Profiles.Single(p => p.Id != target.Id), accounts.Profiles.Single(p => p.Id != target.Id));
+    }
+
+    private static ImportCard Candidate(string name, string? login = null) =>
+        new(name, login, @"C:\Test", new(name.Trim(), true, Guid.NewGuid().ToString()));
+
+    private static Task<Result> Import(AccountService service, string[] names) =>
+        service.ImportCardsAsync(names.Select(name => Candidate(name)).ToArray());
+
     internal sealed class FakeLauncher : ILauncherService
     {
         public LauncherResult Outcome = LauncherResult.Started;
@@ -22,11 +67,11 @@ public class AccountTests
         var store = new MemoryStore();
         var accounts = new AccountService(store, TimeProvider.System);
         await accounts.LoadAsync();
-        Assert.Equal(Result.Success, await accounts.ImportAsync([" Alpha ", "Бета"]));
-        Assert.Equal(Result.Invalid, await accounts.ImportAsync(["Gamma", "бета"]));
-        Assert.Equal(Result.Invalid, await accounts.ImportAsync(["Gamma", "gamma"]));
+        Assert.Equal(Result.Success, await Import(accounts, [" Alpha ", "Бета"]));
+        Assert.Equal(Result.Invalid, await Import(accounts, ["Gamma", "бета"]));
+        Assert.Equal(Result.Invalid, await Import(accounts, ["Gamma", "gamma"]));
         store.Fail = true;
-        Assert.Equal(Result.StorageError, await accounts.ImportAsync(["Delta", "Gamma"]));
+        Assert.Equal(Result.StorageError, await Import(accounts, ["Delta", "Gamma"]));
         Assert.Equal(new[] { "Alpha", "Бета" }, accounts.Profiles.Select(p => p.Name));
     }
 
@@ -35,14 +80,14 @@ public class AccountTests
     {
         var accounts = new AccountService(new MemoryStore(), TimeProvider.System);
         await accounts.LoadAsync();
-        Assert.Equal(Result.Success, await accounts.ImportCardsAsync([new("Alpha", " Test ")]));
+        Assert.Equal(Result.Success, await accounts.ImportCardsAsync([Candidate("Alpha", " Test ")]));
         var original = Assert.Single(accounts.Profiles);
         Assert.Equal("Test", original.Login);
-        var candidate = new ImportCard("Beta", "Second");
+        var candidate = Candidate("Beta", "Second");
         Assert.DoesNotContain("Second", candidate.ToString());
-        Assert.Equal(Result.DuplicateLogin, await accounts.ImportCardsAsync([candidate, new("Gamma", "TEST")]));
-        Assert.Equal(Result.DuplicateLogin, await accounts.ImportCardsAsync([candidate, new("Gamma", " second ")]));
-        Assert.Equal(Result.Invalid, await accounts.ImportCardsAsync([candidate, new("Gamma", " ")]));
+        Assert.Equal(Result.DuplicateLogin, await accounts.ImportCardsAsync([candidate, Candidate("Gamma", "TEST")]));
+        Assert.Equal(Result.DuplicateLogin, await accounts.ImportCardsAsync([candidate, Candidate("Gamma", " second ")]));
+        Assert.Equal(Result.Invalid, await accounts.ImportCardsAsync([candidate, Candidate("Gamma", " ")]));
         await accounts.LoadAsync();
         Assert.Equal(original, Assert.Single(accounts.Profiles));
         Assert.Equal(Result.Success, await accounts.ImportCardsAsync([candidate]));
@@ -54,7 +99,7 @@ public class AccountTests
     {
         var accounts = new AccountService(new MemoryStore(), TimeProvider.System);
         await accounts.LoadAsync();
-        await accounts.ImportAsync(["Alpha", "Zulu"]);
+        await Import(accounts, ["Alpha", "Zulu"]);
         var launcher = new FakeLauncher();
         var switcher = new SwitchAccountService(accounts, launcher);
         var id = accounts.Profiles.Last().Id;
@@ -77,7 +122,7 @@ public class AccountTests
         var missing = await switcher.SwitchAsync(Guid.NewGuid(), null, (_, _) => throw new InvalidOperationException());
         Assert.Equal(SwitchStatus.MissingProfile, missing.Status);
         Assert.Equal(0, launcher.Calls);
-        await accounts.ImportAsync(["Alpha"]);
+        await Import(accounts, ["Alpha"]);
         var failed = await switcher.SwitchAsync(accounts.Profiles[0].Id, null, (_, _) => throw new InvalidOperationException());
         Assert.Equal(SwitchStatus.LauncherUnavailable, failed.Status);
         Assert.Null(accounts.Profiles[0].LastUsed);
@@ -89,7 +134,7 @@ public class AccountTests
         var store = new MemoryStore();
         var accounts = new AccountService(store, TimeProvider.System);
         await accounts.LoadAsync();
-        await accounts.ImportAsync(["Alpha"]);
+        await Import(accounts, ["Alpha"]);
         var launcher = new FakeLauncher();
         var switcher = new SwitchAccountService(accounts, launcher);
         var id = accounts.Profiles[0].Id;
@@ -126,8 +171,8 @@ public class AccountTests
     {
         var service = new AccountService(new MemoryStore(), TimeProvider.System);
         await service.LoadAsync();
-        await service.AddAsync("Alpha", "", ProfileColor.Blue);
-        await service.AddAsync("Янтарь", "", ProfileColor.Green);
+        await service.AddAsync(@"C:\Seed", new("Alpha", true, "Alpha"), "", ProfileColor.Blue);
+        await service.AddAsync(@"C:\Seed", new("Янтарь", true, "Янтарь"), "", ProfileColor.Green);
         var item = Assert.Single(service.Search(" ЯНТ "));
         await service.ToggleFavoriteAsync(item.Id);
         await service.EditAsync(item.Id, " Zulu ", " note ", ProfileColor.Red);
@@ -145,13 +190,13 @@ public class AccountTests
     {
         var store = new MemoryStore();
         var service = new AccountService(store, TimeProvider.System);
-        Assert.Equal(Result.Unreadable, await service.AddAsync("Test", "", 0));
+        Assert.Equal(Result.Unreadable, await service.AddAsync(@"C:\Seed", new("Test", true, "Test"), "", 0));
         await service.LoadAsync();
-        Assert.Equal(Result.Invalid, await service.AddAsync(" ", "", 0));
-        Assert.Equal(Result.Invalid, await service.AddAsync("Test", new string('a', 1001), 0));
+        Assert.Equal(Result.Invalid, await service.AddAsync(@"C:\Seed", new(" ", true, " "), "", 0));
+        Assert.Equal(Result.Invalid, await service.AddAsync(@"C:\Seed", new("Test", true, "Test"), new string('a', 1001), 0));
         Assert.Equal(Result.Missing, await service.DeleteAsync(Guid.NewGuid()));
         store.Fail = true;
-        Assert.Equal(Result.StorageError, await service.AddAsync("Test", "", 0));
+        Assert.Equal(Result.StorageError, await service.AddAsync(@"C:\Seed", new("Test", true, "Test"), "", 0));
         Assert.Empty(service.Profiles);
     }
 
@@ -162,10 +207,10 @@ public class AccountTests
         var service = new AccountService(store, TimeProvider.System);
         await service.LoadAsync();
         foreach (var login in new[] { " ", "a\nb", new string('x', 255) })
-            Assert.Equal(Result.Invalid, await service.CaptureAsync(new(login, "Test")));
+            Assert.Equal(Result.Invalid, await service.CaptureAsync(new(login, @"C:\Test", new("Test", true, "id"))));
         Assert.Equal(Result.Invalid, await service.CaptureAsync(new("Test", " ")));
         store.Fail = true;
-        Assert.Equal(Result.StorageError, await service.CaptureAsync(new("Test", "Name")));
+        Assert.Equal(Result.StorageError, await service.CaptureAsync(new("Test", @"C:\Test", new("Name", true, "id"))));
         Assert.Empty(service.Profiles);
     }
 
@@ -174,7 +219,7 @@ public class AccountTests
     {
         var service = new AccountService(new MemoryStore(), TimeProvider.System);
         await service.LoadAsync();
-        await Task.WhenAll(Enumerable.Range(1, 100).Select(i => service.AddAsync($"Test {i}", "", 0)));
+        await Task.WhenAll(Enumerable.Range(1, 100).Select(i => service.AddAsync(@"C:\Seed", new($"Test {i}", true, $"Test {i}"), "", 0)));
         Assert.Equal(100, service.Profiles.Count);
     }
 }

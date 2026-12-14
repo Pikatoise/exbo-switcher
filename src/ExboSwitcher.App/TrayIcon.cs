@@ -77,7 +77,7 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         return DefSubclassProc(window, message, wParam, lParam);
     }
 
-    public uint ShowMenu(int x, int y, string open, string launch, string add, string capture, string settings, string exit,
+    public uint ShowMenu(int x, int y, string open, string launch, string add, string settings, string exit,
         string profiles, IReadOnlyList<ProfileRow> rows)
     {
         nint menu = CreatePopupMenu();
@@ -86,7 +86,6 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         {
             AppendMenuW(menu, 0, 1, open);
             AppendMenuW(menu, 0, 5, launch);
-            AppendMenuW(menu, 0, 6, capture);
             AppendMenuW(menu, 0, 2, add);
             if (rows.Count > 0)
             {

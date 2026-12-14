@@ -1,6 +1,6 @@
 namespace ExboSwitcher.Core;
 
-public enum LauncherResult { Started, Activated, Missing, AlreadyRunning, Failed }
+public enum LauncherResult { Started, Missing, AlreadyRunning, Failed }
 
 public interface ILauncherService
 {

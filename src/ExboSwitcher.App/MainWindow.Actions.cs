@@ -1,6 +1,7 @@
 using ExboSwitcher.Core;
 using ExboSwitcher.Infrastructure;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -9,71 +10,10 @@ namespace ExboSwitcher.App;
 
 public sealed partial class MainWindow
 {
-    public SessionViewModel Sessions { get; }
     private readonly LauncherRestart restart;
     private readonly IRecoveryStore journal;
     private readonly StartupRegistration startup;
-    private bool revealed;
     private readonly Windows.UI.ViewManagement.UISettings systemSettings = new();
-
-    private async Task CaptureLogin(Profile? selected)
-    {
-        if (busy || dialogOpen || !AddButton.IsEnabled) return;
-        var title = selected == null ? "SaveSession" : "RefreshSession";
-        if (selected is { Login: null })
-        {
-            await Notice(title, T("LoginRequired"));
-            return;
-        }
-
-        var login = new TextBox { Header = T("LoginLabel"), MaxLength = 254,
-            IsSpellCheckEnabled = false, IsTextPredictionEnabled = false };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(login, "CaptureLogin");
-        var hint = new TextBlock { TextWrapping = TextWrapping.Wrap,
-            Text = (selected == null ? "" : selected.Name + "\n") + T("CaptureInfo") };
-        var mismatch = new TextBlock { Text = T("LoginMismatch"), TextWrapping = TextWrapping.Wrap,
-            Visibility = Visibility.Collapsed };
-        var fields = new StackPanel { Spacing = 10, Children = { hint, login, mismatch } };
-        var dialog = Dialog(T(title), new ScrollViewer { Content = fields,
-            MaxHeight = Math.Max(160, Root.ActualHeight - 208) }, T(selected == null ? "ContinueSignIn" : "ConfirmLogin"));
-        dialog.IsPrimaryButtonEnabled = false;
-        login.TextChanged += (_, _) =>
-        {
-            var text = login.Text.Trim();
-            bool matches = selected == null || StringComparer.OrdinalIgnoreCase.Equals(selected.Login, text);
-            mismatch.Visibility = text.Length > 0 && !matches ? Visibility.Visible : Visibility.Collapsed;
-            dialog.IsPrimaryButtonEnabled = text.Length > 0 && matches && !text.Any(char.IsControl);
-        };
-        if (await ShowDialog(dialog) != ContentDialogResult.Primary) return;
-
-        string label = login.Text.Trim();
-        var target = selected ?? service.Profiles.FirstOrDefault(p =>
-            StringComparer.OrdinalIgnoreCase.Equals(p.Login, label));
-        if (target == null)
-        {
-            await Editor(null, label);
-            return;
-        }
-        if (selected == null)
-        {
-            var duplicate = Dialog(T(title), target.Name + "\n\n" + T("ConfirmExisting"), T("ConfirmLogin"));
-            duplicate.CloseButtonText = T("SkipLogin");
-            if (await ShowDialog(duplicate) != ContentDialogResult.Primary) return;
-        }
-
-        Result? saved = null;
-        await Run(async () =>
-        {
-            var result = await sessions.CaptureAsync(new(label), target);
-            saved = result;
-            return result;
-        });
-        if (saved == Result.Success)
-        {
-            Search.Text = "";
-            Refresh(target.Id);
-        }
-    }
 
     private async Task<bool> ConfirmForce()
     {
@@ -82,22 +22,9 @@ public sealed partial class MainWindow
         return await ShowDialog(warning) == ContentDialogResult.Primary;
     }
 
-    private void RenderLogin(Profile item, bool show)
-    {
-        revealed = show;
-        LoginRow.Visibility = item.Login == null ? Visibility.Collapsed : Visibility.Visible;
-        LoginText.Text = show ? item.Login ?? "" : "••••••••";
-        RevealButton.Content = T(show ? "Hide" : "Reveal");
-    }
-
-    private void RevealLogin(object sender, RoutedEventArgs args)
-    {
-        if (Active is { } item) RenderLogin(item, !revealed);
-    }
-
     private void AnimateDetails()
     {
-        if (!preferences.Animations || !systemSettings.AnimationsEnabled) return;
+        if (!systemSettings.AnimationsEnabled) return;
         var fade = new DoubleAnimation { From = 0.65, To = 1, Duration = TimeSpan.FromMilliseconds(150),
             FillBehavior = FillBehavior.Stop };
         Storyboard.SetTarget(fade, Details);
@@ -105,28 +32,55 @@ public sealed partial class MainWindow
         new Storyboard { Children = { fade } }.Begin();
     }
 
+#if SYNTHETIC_DESKTOP
+    private readonly EbxoSettings ebxo = new(Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\ExboSwitcherDemo"));
+#else
+    private readonly EbxoSettings ebxo = new();
+#endif
+
+    private void ProfileEntered(object sender, PointerRoutedEventArgs args) => SetGearVisible((Grid)sender, true);
+
+    private void ProfileExited(object sender, PointerRoutedEventArgs args) => SetGearVisible((Grid)sender, false);
+
+    private void SetGearVisible(Grid row, bool visible)
+    {
+        var gear = row.Children.OfType<Button>().Single();
+        if (systemSettings.AnimationsEnabled)
+            gear.OpacityTransition ??= new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) };
+        else gear.OpacityTransition = null;
+        gear.IsHitTestVisible = visible;
+        gear.Opacity = visible ? 1 : 0;
+    }
+
     private void ProfileContext(UIElement sender, ContextRequestedEventArgs args)
     {
-        if (busy || dialogOpen || sender is not FrameworkElement { DataContext: ProfileRow row } element) return;
         args.Handled = true;
+        ShowProfileMenu(sender, args);
+    }
+
+    private void ProfileMenuClick(object sender, RoutedEventArgs args) => ShowProfileMenu(sender);
+
+    private void ShowProfileMenu(object sender, ContextRequestedEventArgs? request = null)
+    {
+        if (busy || dialogOpen || sender is not FrameworkElement { DataContext: ProfileRow row } element) return;
         Profiles.SelectedItem = row;
         var menu = new MenuFlyout();
         void Item(string label, Action action)
         {
             var entry = new MenuFlyoutItem { Text = T(label) };
+            AutomationProperties.SetAutomationId(entry, label + "MenuItem");
             entry.Click += (_, _) =>
             {
                 if (!busy && Active?.Id == row.Value.Id) action();
             };
             menu.Items.Add(entry);
         }
-        Item("SignIn", () => Sessions.SignInCommand.Execute(null));
+        Item("ApplyRoot", () => ApplySelected(element, new RoutedEventArgs()));
         Item("ManualShort", () => UseSelected(element, new RoutedEventArgs()));
         Item(row.Value.Favorite ? "Unstar" : "Star", () => Toggle(element, new RoutedEventArgs()));
         Item("Edit", () => Edit(element, new RoutedEventArgs()));
-        Item("RefreshSession", () => Sessions.RefreshSessionCommand.Execute(null));
         Item("Delete", () => Delete(element, new RoutedEventArgs()));
-        if (args.TryGetPosition(element, out var point)) menu.ShowAt(element, point);
+        if (request != null && request.TryGetPosition(element, out var point)) menu.ShowAt(element, point);
         else menu.ShowAt(element);
     }
 
@@ -155,12 +109,12 @@ public sealed partial class MainWindow
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
         {
             BringForward();
-            await Notice("Restart", T("BadJournal"));
+            await Notice(T("Restart"), T("BadJournal"));
         }
         finally { busy = false; }
     }
 
-    private async Task HandleRestart(RestartResult result)
+    private async Task<RestartResult> HandleRestart(RestartResult result)
     {
         while (result is RestartResult.Pending or RestartResult.Retry)
         {
@@ -168,16 +122,17 @@ public sealed partial class MainWindow
             var prompt = Dialog(T("Restart"), T("ResumeRestart"), T("OpenLauncher"));
             prompt.SecondaryButtonText = T("Forget");
             var response = await ShowDialog(prompt);
-            if (response == ContentDialogResult.None) return;
+            if (response == ContentDialogResult.None) return result;
             result = await restart.RecoverAsync(preferences.LauncherPath, response == ContentDialogResult.Primary);
         }
         if (result is not (RestartResult.Opened or RestartResult.Cancelled))
-            await Notice("Restart", T(result switch
+            await Notice(T("Restart"), T(result switch
             {
                 RestartResult.Ambiguous or RestartResult.Changed => "IdentityChanged",
                 RestartResult.CloseFailed => "CloseFailed",
                 RestartResult.Missing => "LauncherMissing",
                 _ => "RestartFailed"
             }));
+        return result;
     }
 }

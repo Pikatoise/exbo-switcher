@@ -1,6 +1,7 @@
 namespace ExboSwitcher.Core;
 
-public sealed record LoginCapture(string Login, string Name = "", string Note = "", ProfileColor Color = ProfileColor.Blue)
+public sealed record LoginCapture(string Login, string? Root = null, EbxoCard? Card = null,
+    string Note = "", ProfileColor Color = ProfileColor.Blue)
 {
     public override string ToString() => nameof(LoginCapture);
 }

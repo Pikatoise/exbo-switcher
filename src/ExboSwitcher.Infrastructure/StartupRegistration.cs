@@ -5,7 +5,19 @@ namespace ExboSwitcher.Infrastructure;
 public sealed class StartupRegistration(string executable, string branch = @"Software\Microsoft\Windows\CurrentVersion\Run")
 {
     private const string ValueName = "ExboSwitcher";
-    private string Command => "\"" + executable + "\"";
+    public const string TrayArgument = "--tray";
+    private string LegacyCommand => "\"" + executable + "\"";
+    private string Command => LegacyCommand + " " + TrayArgument;
+
+    public void UpgradeExistingEntry()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(branch);
+        if (key?.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not string value ||
+            !StringComparer.OrdinalIgnoreCase.Equals(value, LegacyCommand) || Command.Length > 260) return;
+        using var writable = Registry.CurrentUser.OpenSubKey(branch, writable: true);
+        if (writable?.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames) as string == value)
+            writable.SetValue(ValueName, Command, RegistryValueKind.String);
+    }
 
     public bool Enabled
     {
@@ -14,7 +26,8 @@ public sealed class StartupRegistration(string executable, string branch = @"Sof
             using var key = Registry.CurrentUser.OpenSubKey(branch);
             var current = key?.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
             if (current == null) return false;
-            if (current is string command && StringComparer.OrdinalIgnoreCase.Equals(command, Command))
+            if (current is string command && (StringComparer.OrdinalIgnoreCase.Equals(command, Command)
+                || StringComparer.OrdinalIgnoreCase.Equals(command, LegacyCommand)))
                 return true;
             throw new IOException("Startup entry belongs to another installation.");
         }

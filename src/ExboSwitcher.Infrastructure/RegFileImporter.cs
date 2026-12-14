@@ -3,7 +3,6 @@ using ExboSwitcher.Core;
 
 namespace ExboSwitcher.Infrastructure;
 
-// Only the login label can leave the parser, and only after full file validation.
 public sealed class RegFileImporter : IRegFileImporter
 {
     private const int Limit = 1024 * 1024;
@@ -41,17 +40,19 @@ public sealed class RegFileImporter : IRegFileImporter
         try
         {
             encoding.GetChars(bytes, chars);
-            var status = Inspect(chars, out var login);
-            return new(status, status == ImportStatus.Valid ? login : null);
+            var status = Inspect(chars, out var root, out var card);
+            return status == ImportStatus.Valid ? new(status, EbxoRoot: root, Card: card) : new(status);
         }
         finally { Array.Clear(chars); }
     }
 
-    private static ImportStatus Inspect(ReadOnlySpan<char> text, out string? login)
+    private static ImportStatus Inspect(ReadOnlySpan<char> text, out string? root, out EbxoCard? card)
     {
-        login = null;
-        Span<byte> label = stackalloc byte[(254 + 1) * 2];
-        bool readingLogin = false;
+        card = null;
+        string? name = null, auto = null, id = null;
+        root = null;
+        Span<byte> label = stackalloc byte[(1024 + 1) * 2];
+        int field = 0;
         if (text.Contains('\0')) return ImportStatus.Format;
         bool header = false, section = false, continued = false;
         int seen = 0, count = 0, trailingZeros = 0;
@@ -73,7 +74,8 @@ public sealed class RegFileImporter : IRegFileImporter
             {
                 if (line[0] == '[')
                 {
-                    if (section || !line.Equals(@"[HKEY_CURRENT_USER\Software\EXBO]", StringComparison.OrdinalIgnoreCase))
+                    if (section) return ImportStatus.Section;
+                    if (!line.Equals(@"[HKEY_CURRENT_USER\Software\EBXO]", StringComparison.OrdinalIgnoreCase))
                         return ImportStatus.Section;
                     section = true;
                     continue;
@@ -83,9 +85,9 @@ public sealed class RegFileImporter : IRegFileImporter
                 if (split <= 0) return ImportStatus.Parameter;
                 var key = line[..split].TrimEnd();
                 int flag = key.Equals("\"root\"", StringComparison.OrdinalIgnoreCase) ? 8 :
-                    key.Equals("\"EXBO_AUTO_AUTH\"", StringComparison.OrdinalIgnoreCase) ? 4 :
-                    key.Equals("\"EXBO_LOGIN\"", StringComparison.OrdinalIgnoreCase) ? 2 :
-                    key.Equals("\"EXBO_SESSION\"", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                    key.Equals("\"EXBO_AUTO\"", StringComparison.OrdinalIgnoreCase) ? 4 :
+                    key.Equals("\"EXBO_LOG\"", StringComparison.OrdinalIgnoreCase) ? 2 :
+                    key.Equals("\"EXBO_ESS\"", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
                 if (flag == 0) return ImportStatus.Parameter;
                 if ((seen & flag) != 0) return ImportStatus.Duplicate;
                 seen |= flag;
@@ -93,11 +95,23 @@ public sealed class RegFileImporter : IRegFileImporter
                 if (flag == 8)
                 {
                     if (!Quoted(line)) return ImportStatus.Format;
+                    if (line.Length > 2050) return ImportStatus.Format;
+                    root = line[1..^1].ToString().Replace(@"\\", @"\");
+                    if (!InstallationRoot.IsValid(root)) return ImportStatus.Format;
+                    continue;
+                }
+                if (Quoted(line))
+                {
+                    if (line.Length > 2050) return ImportStatus.Format;
+                    var value = line[1..^1].ToString().Replace(@"\\", @"\").Replace("\\\"", "\"");
+                    if (flag == 1) id = value;
+                    else if (flag == 2) name = value;
+                    else auto = value;
                     continue;
                 }
                 if (!line.StartsWith("hex(2):", StringComparison.OrdinalIgnoreCase)) return ImportStatus.Format;
                 line = line[7..].TrimStart();
-                readingLogin = flag == 2;
+                field = flag;
                 count = trailingZeros = 0;
             }
 
@@ -108,28 +122,30 @@ public sealed class RegFileImporter : IRegFileImporter
                 var token = line[range].Trim();
                 if (token.Length != 2 || !char.IsAsciiHexDigit(token[0]) || !char.IsAsciiHexDigit(token[1]))
                     return ImportStatus.Format;
-                if (readingLogin)
-                {
-                    if (count >= label.Length) return ImportStatus.Format;
-                    label[count] = byte.Parse(token, System.Globalization.NumberStyles.HexNumber,
-                        System.Globalization.CultureInfo.InvariantCulture);
-                }
+                if (count >= label.Length) return ImportStatus.Format;
+                label[count] = byte.Parse(token, System.Globalization.NumberStyles.HexNumber,
+                    System.Globalization.CultureInfo.InvariantCulture);
                 count++;
                 trailingZeros = token.SequenceEqual("00") ? trailingZeros + 1 : 0;
                 if (count % 2 == 0 && trailingZeros >= 2 && (continued || range.End.Value != line.Length))
                     return ImportStatus.Format;
             }
             if (!continued && (count < 4 || count % 2 != 0 || trailingZeros < 2)) return ImportStatus.Format;
-            if (!continued && readingLogin)
+            if (!continued)
             {
-                try { login = Utf16.GetString(label[..(count - 2)]).Trim(); }
+                string value;
+                try { value = Utf16.GetString(label[..(count - 2)]); }
                 catch (DecoderFallbackException) { return ImportStatus.Format; }
-                if (login.Length == 0 || login.Any(char.IsControl)) return ImportStatus.Format;
+                if (field == 1) id = value;
+                else if (field == 2) name = value;
+                else auto = value;
             }
         }
         if (!header) return ImportStatus.Header;
         if (continued) return ImportStatus.Format;
-        return (seen & 7) == 7 ? ImportStatus.Valid : ImportStatus.Incomplete;
+        if (seen != 15) return ImportStatus.Incomplete;
+        card = EbxoCard.Parse(name, auto, id);
+        return card == null ? ImportStatus.Format : ImportStatus.Valid;
     }
 
     private static bool Quoted(ReadOnlySpan<char> value)

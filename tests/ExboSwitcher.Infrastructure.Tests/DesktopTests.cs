@@ -22,10 +22,15 @@ public sealed class DesktopTests : IDisposable
             startup.Set(true);
             Assert.True(startup.Enabled);
             using var key = Registry.CurrentUser.OpenSubKey(branch, writable: true)!;
-            Assert.Equal($"\"{path}\"", key.GetValue("ExboSwitcher"));
+            Assert.Equal($"\"{path}\" --tray", key.GetValue("ExboSwitcher"));
+            key.SetValue("ExboSwitcher", $"\"{path}\"");
+            Assert.True(startup.Enabled);
+            startup.UpgradeExistingEntry();
+            Assert.Equal($"\"{path}\" --tray", key.GetValue("ExboSwitcher"));
             startup.Set(false);
             Assert.Null(key.GetValue("ExboSwitcher"));
             key.SetValue("ExboSwitcher", "foreign");
+            startup.UpgradeExistingEntry();
             Assert.Throws<IOException>(() => startup.Set(true));
             Assert.Equal("foreign", key.GetValue("ExboSwitcher"));
         }
@@ -50,11 +55,12 @@ public sealed class DesktopTests : IDisposable
     }
 
     [Fact]
-    public async Task VersionOneUpgradesOnWriteAndKeepsLoginPrivate()
+    public async Task EditingCompleteCardsKeepsLoginPrivate()
     {
         const string original = """
-            {"Version":1,"Revision":"6069dbb5-f644-4196-a979-69a39b55b89b","Profiles":[
+            {"Version":3,"Revision":"6069dbb5-f644-4196-a979-69a39b55b89b","Profiles":[
               {"Id":"17750f18-34a4-460a-a63e-d1a72785b553","Name":"First","Note":"","Color":1,
+               "EbxoRoot":"C:\\Test","Card":{"Name":"First","Reusable":true,"Id":"a"},
                "Favorite":true,"Created":"2026-01-01T00:00:00Z","Modified":"2026-01-01T00:00:00Z"}]}
             """;
         var protector = new UserProtector();
@@ -67,7 +73,7 @@ public sealed class DesktopTests : IDisposable
         var item = Assert.Single(accounts.Profiles);
         Assert.Null(item.Login);
         Assert.Equal(Result.Success, await accounts.EditAsync(item.Id, item.Name, "", item.Color, " SyntheticLogin "));
-        Assert.Equal(Result.DuplicateLogin, await accounts.AddAsync("Second", "", 0, "syntheticlogin"));
+        Assert.Equal(Result.DuplicateLogin, await accounts.AddAsync(@"C:\Seed", new("Second", true, "Second"), "", 0, "syntheticlogin"));
         Assert.Equal(Result.Success, await accounts.LoadAsync());
         var saved = Assert.Single(accounts.Profiles);
         Assert.True(saved.Favorite);

@@ -24,7 +24,7 @@ public sealed class PreferencesTests : IDisposable
     {
         var store = new PreferencesStore(folder);
         await store.SaveAsync(new());
-        var changed = new Preferences { StartMinimized = true, FavoritesFirst = false, CloseToTray = false };
+        var changed = new Preferences { FavoritesFirst = false, CloseToTray = false };
         await store.SaveAsync(changed);
         Assert.Equal(changed, await new PreferencesStore(folder).LoadAsync());
         Assert.Equal(FilePath, Assert.Single(Directory.GetFiles(folder)));
@@ -40,12 +40,16 @@ public sealed class PreferencesTests : IDisposable
     public async Task LegacyNotificationsAreDroppedWithoutResettingPreferences(bool enabled)
     {
         var store = new PreferencesStore(folder);
-        File.WriteAllText(FilePath, $$"""{"Notifications":{{(enabled ? "true" : "false")}},"CloseToTray":false}""");
+        File.WriteAllText(FilePath, $$"""{"Notifications":{{(enabled ? "true" : "false")}},"CloseToTray":false,"Animations":false,"RecentFirst":true,"StartMinimized":true,"ConfirmDeletion":false}""");
         var settings = await store.LoadAsync();
         Assert.False(settings.CloseToTray);
         await store.SaveAsync(settings);
         using var json = JsonDocument.Parse(File.ReadAllText(FilePath));
         Assert.False(json.RootElement.TryGetProperty("Notifications", out _));
+        Assert.False(json.RootElement.TryGetProperty("StartMinimized", out _));
+        Assert.False(json.RootElement.TryGetProperty("RecentFirst", out _));
+        Assert.False(json.RootElement.TryGetProperty("Animations", out _));
+        Assert.False(json.RootElement.TryGetProperty("ConfirmDeletion", out _));
     }
 
     [Theory]

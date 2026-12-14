@@ -77,8 +77,8 @@ public sealed partial class MainWindow
         if (exiting || dialogOpen || busy) return;
         ProfileRow[] rows = AddButton.IsEnabled
             ? service.Search("").Select(p => new ProfileRow(p)).ToArray() : [];
-        uint command = tray.ShowMenu(x, y, T("Open"), T("OpenLauncher"), T("Add"), T("SaveSession"),
-            T("Settings"), T("Exit"), T("SignIn"), rows);
+        uint command = tray.ShowMenu(x, y, T("Open"), T("OpenLauncher"), T("Add"),
+            T("Settings"), T("Exit"), T("ChooseProfile"), rows);
         if (command == 0 || busy || dialogOpen) return;
         if (command == 4)
         {
@@ -93,9 +93,6 @@ public sealed partial class MainWindow
         BringForward();
         switch (command)
         {
-            case 6:
-                await Sessions.SaveSessionCommand.ExecuteAsync(null);
-                break;
             case 2 when AddButton.IsEnabled:
                 await Editor(null);
                 break;
@@ -105,7 +102,7 @@ public sealed partial class MainWindow
             case >= 100 when command - 100 < rows.Length:
                 Search.Text = "";
                 Refresh(rows[command - 100].Value.Id);
-                await Sessions.SignInCommand.ExecuteAsync(null);
+                if (Active is { } profile) await ApplyProfile(profile);
                 break;
         }
     }
@@ -118,11 +115,19 @@ public sealed partial class MainWindow
 
     private async Task LoadPreferences()
     {
+#if !SYNTHETIC_DESKTOP
+        try { startup.UpgradeExistingEntry(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            await SettingsError("StartupUnavailable");
+        }
+#endif
         busy = true;
         try
         {
             preferences = await preferencesStore.LoadAsync();
-            if (preferences.StartMinimized && !activationRequested && tray?.Available == true)
+            if (Environment.GetCommandLineArgs().Contains(StartupRegistration.TrayArgument)
+                && !activationRequested && tray?.Available == true)
                 AppWindow.Hide();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
@@ -167,7 +172,7 @@ public sealed partial class MainWindow
             busy = false;
             LauncherButton.IsEnabled = true;
         }
-        if (result is LauncherResult.Started or LauncherResult.Activated) return;
+        if (result is LauncherResult.Started) return;
         BringForward();
         var message = T(result switch
         {
@@ -186,12 +191,7 @@ public sealed partial class MainWindow
         if (busy || dialogOpen) return;
         CheckBox Option(string key, bool value) => new() { Content = T(key), IsChecked = value };
         var close = Option("CloseToTray", preferences.CloseToTray);
-        var minimize = Option("StartMinimized", preferences.StartMinimized);
         var favorites = Option("FavoritesFirst", preferences.FavoritesFirst);
-        var recent = Option("RecentFirst", preferences.RecentFirst);
-        var confirm = Option("ConfirmDeletion", preferences.ConfirmDeletion);
-        var mask = Option("MaskLogin", preferences.MaskLogin);
-        var animations = Option("Animations", preferences.Animations);
         var auto = Option("Startup", false);
         bool previous = false;
         try { auto.IsChecked = previous = startup.Enabled; }
@@ -200,18 +200,22 @@ public sealed partial class MainWindow
             auto.IsEnabled = false;
             auto.Content = T("StartupUnavailable");
         }
+#if SYNTHETIC_DESKTOP
+        auto.IsEnabled = false;
+#endif
         string? path = preferences.LauncherPath;
         var pathLabel = new TextBlock { Text = path ?? T("AutoPath"), TextWrapping = TextWrapping.Wrap };
         var pick = new Button { Content = T("PickPath") };
         var reset = new Button { Content = T("AutoPath") };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { pick, reset } };
-        var panel = new StackPanel { Spacing = 6, Children = { favorites, recent, confirm, mask, close, minimize,
-            auto, animations,
+        var panel = new StackPanel { Spacing = 6, Children = { favorites, close, auto,
+            new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6),
+                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Outline"] },
             new TextBlock { Text = "ExboLauncher.exe", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
             pathLabel, actions } };
         if (tray?.Available != true)
         {
-            minimize.IsEnabled = close.IsEnabled = false;
+            close.IsEnabled = false;
             panel.Children.Add(new TextBlock { Text = T("TrayFailure"), TextWrapping = TextWrapping.Wrap });
         }
         var dialog = Dialog(T("Settings"), new ScrollViewer { Content = panel, MaxHeight = 340 }, T("Save"));
@@ -237,24 +241,12 @@ public sealed partial class MainWindow
                 pathLabel.Text = T("LauncherError");
             }
         };
-        dialog.SecondaryButtonText = T("ExitShort");
-        var result = await ShowDialog(dialog);
-        if (result == ContentDialogResult.Secondary)
-        {
-            Shutdown();
-            return;
-        }
-        if (result != ContentDialogResult.Primary) return;
+        if (await ShowDialog(dialog) != ContentDialogResult.Primary) return;
         var next = preferences with
         {
             LauncherPath = path,
             CloseToTray = close.IsChecked == true,
-            StartMinimized = minimize.IsChecked == true,
-            FavoritesFirst = favorites.IsChecked == true,
-            RecentFirst = recent.IsChecked == true,
-            ConfirmDeletion = confirm.IsChecked == true,
-            MaskLogin = mask.IsChecked == true,
-            Animations = animations.IsChecked == true
+            FavoritesFirst = favorites.IsChecked == true
         };
         busy = true;
         try

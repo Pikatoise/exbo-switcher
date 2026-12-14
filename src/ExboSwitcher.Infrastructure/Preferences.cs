@@ -7,14 +7,18 @@ namespace ExboSwitcher.Infrastructure;
 public sealed record Preferences
 {
     public bool CloseToTray { get; init; } = true;
-    public bool StartMinimized { get; init; }
     public bool FavoritesFirst { get; init; } = true;
-    public bool RecentFirst { get; init; }
-    public bool ConfirmDeletion { get; init; } = true;
-    // Accept the retired key in older settings without writing it back.
+    // Accept retired keys in older settings without writing them back.
+    [JsonIgnore]
+    public bool ConfirmDeletion => true;
+    [JsonIgnore]
+    public bool StartMinimized => false;
+    [JsonIgnore]
+    public bool RecentFirst => false;
+    [JsonIgnore]
+    public bool Animations => true;
     [JsonIgnore]
     public bool Notifications => false;
-    public bool Animations { get; init; } = true;
     public bool MaskLogin { get; init; } = true;
     public string? LauncherPath { get; init; }
 }

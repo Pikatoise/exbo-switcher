@@ -1,7 +1,4 @@
 using ExboSwitcher.Core;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Controls;
 
 namespace ExboSwitcher.App;
 
@@ -86,17 +83,9 @@ public sealed partial class MainWindow
 
     private async Task<bool> Offer(string title, string body, string action, string id)
     {
-        // Keep the long opt-out label on its own row in the compact layout.
-        var ignore = new Button { Content = T("IgnoreProfile"), HorizontalAlignment = HorizontalAlignment.Stretch };
-        AutomationProperties.SetAutomationId(ignore, "IgnoreProfile");
-        var prompt = Dialog(title, new StackPanel { Spacing = 16, Children = {
-            new TextBlock { Text = body, TextWrapping = TextWrapping.Wrap }, ignore } }, action);
-        prompt.CloseButtonText = T("Later");
-        bool ignored = false;
-        ignore.Click += (_, _) => { ignored = true; prompt.Hide(); };
-        var result = await ShowDialog(prompt);
-        if (ignored) await SetIgnored(id, true);
-        return result == ContentDialogResult.Primary;
+        var result = await Prompt(title, body, action, T("Later"), "IgnoreProfile");
+        if (result == FormResult.Secondary) await SetIgnored(id, true);
+        return result == FormResult.Primary;
     }
 
     private async Task SetIgnored(string id, bool ignored)

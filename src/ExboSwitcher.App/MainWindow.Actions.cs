@@ -18,8 +18,7 @@ public sealed partial class MainWindow
     private async Task<bool> ConfirmForce()
     {
         BringForward();
-        var warning = Dialog(T("StillRunning"), T("ForceWarning"), T("Force"));
-        return await ShowDialog(warning) == ContentDialogResult.Primary;
+        return await Confirm(T("StillRunning"), T("ForceWarning"), T("Force"));
     }
 
     private void AnimateDetails()
@@ -89,7 +88,7 @@ public sealed partial class MainWindow
     {
         MoreButton.Flyout.Hide();
         if (busy || dialogOpen) return;
-        if (await ShowDialog(Dialog(T("Restart"), T("RestartInfo"), T("RestartShort"))) != ContentDialogResult.Primary)
+        if (!await Confirm(T("Restart"), T("RestartInfo"), T("RestartShort")))
             return;
         busy = true;
         try
@@ -120,11 +119,9 @@ public sealed partial class MainWindow
         while (result is RestartResult.Pending or RestartResult.Retry)
         {
             BringForward();
-            var prompt = Dialog(T("Restart"), T("ResumeRestart"), T("OpenLauncher"));
-            prompt.SecondaryButtonText = T("Forget");
-            var response = await ShowDialog(prompt);
-            if (response == ContentDialogResult.None) return result;
-            result = await restart.RecoverAsync(preferences.LauncherPath, response == ContentDialogResult.Primary);
+            var response = await Prompt(T("Restart"), T("ResumeRestart"), T("OpenLauncher"), secondary: "Forget");
+            if (response == FormResult.Cancel) return result;
+            result = await restart.RecoverAsync(preferences.LauncherPath, response == FormResult.Primary);
         }
         if (result is not (RestartResult.Opened or RestartResult.Cancelled))
             await Notice(T("Restart"), T(result switch

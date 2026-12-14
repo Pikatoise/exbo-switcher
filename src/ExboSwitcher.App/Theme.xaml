@@ -4,8 +4,6 @@
   <SolidColorBrush x:Key="Side" Color="#1F1F23"/>
   <SolidColorBrush x:Key="Muted" Color="#B8B6BA"/>
   <SolidColorBrush x:Key="Accent" Color="#42B6E6"/>
-  <SolidColorBrush x:Key="ContentDialogBackground" Color="#242428"/>
-  <SolidColorBrush x:Key="ContentDialogSmokeFill" Color="#990E0E11"/>
   <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#293A45"/>
   <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#34596C"/>
   <CornerRadius x:Key="OverlayCornerRadius">2</CornerRadius>

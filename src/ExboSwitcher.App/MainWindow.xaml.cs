@@ -139,8 +139,7 @@ public sealed partial class MainWindow : Window
             if (result == Result.Unreadable)
             {
                 BringForward();
-                var dialog = Dialog(T("Recovery"), T("RecoveryBody"), T("Restore"));
-                if (await ShowDialog(dialog) == ContentDialogResult.Primary)
+                if (await Confirm(T("Recovery"), T("RecoveryBody"), T("Restore")))
                     result = await service.RestoreAsync();
                 loading = true;
             }
@@ -169,10 +168,9 @@ public sealed partial class MainWindow : Window
                 Details.Visibility = Visibility.Collapsed;
                 EmptyPanel.Visibility = Retry.Visibility = Visibility.Visible;
                 EmptyTitle.Text = T("Error");
-                Hint.Text = message;
+                Hint.Text = "";
             }
-            else await new ContentDialog { XamlRoot = Root.XamlRoot, Title = T("Error"),
-                Content = message, CloseButtonText = T("Close") }.ShowAsync();
+            if (result != Result.Unreadable) await Notice(T("Error"), message);
             return false;
         }
         finally
@@ -235,13 +233,6 @@ public sealed partial class MainWindow : Window
         Note.Text = item.Note.Length == 0 ? T("NoNote") : item.Note;
     }
 
-    private ContentDialog Dialog(string title, object content, string action) => new()
-    {
-        XamlRoot = Root.XamlRoot, Title = title, Content = content,
-        PrimaryButtonText = action, CloseButtonText = T("Cancel"),
-        DefaultButton = ContentDialogButton.Close
-    };
-
     private async void AutoLoginClick(object sender, RoutedEventArgs e)
     {
         if (SelectedProfile is not { } profile) return;
@@ -268,8 +259,7 @@ public sealed partial class MainWindow : Window
     private async void Delete(object sender, RoutedEventArgs e)
     {
         if (busy || SelectedProfile is not { } item) return;
-        var dialog = Dialog(T("DeleteTitle"), item.Name + "\n\n" + T("Confirm"), T("Delete"));
-        if (await ShowDialog(dialog) == ContentDialogResult.Primary)
+        if (await Confirm(T("DeleteTitle"), item.Name + "\n\n" + T("Confirm"), T("Delete")))
             await Run(() => service.DeleteAsync(item.Id));
     }
 
@@ -328,7 +318,7 @@ public sealed partial class MainWindow : Window
                 var body = string.Format(message, target.Name, settings.Card.Name);
                 bool confirmed = automatic
                     ? await Offer(T("ChangedProfile"), body, T("Update"), card.Id)
-                    : await ShowDialog(Dialog(T("UpdateProfile"), body, T("Update"))) == ContentDialogResult.Primary;
+                    : await Confirm(T("UpdateProfile"), body, T("Update"));
                 if (confirmed && await RegistryUnchanged(settings))
                 {
                     if (await Run(() => service.SaveCardAsync(target, settings.Root, card), selectId: target.Id))
@@ -348,7 +338,7 @@ public sealed partial class MainWindow : Window
         var fields = new StackPanel { Spacing = 10, Children = { name, color, note } };
         if (item == null) fields.Children.Insert(1, autoLogin);
         var form = new Window { Title = T(item is null ? "Add" : "Edit") };
-        if (!await ShowForm(form, fields, item == null ? 488 : 440, name)) return;
+        if (await ShowForm(form, fields, item == null ? 488 : 440, name) != FormResult.Primary) return;
         if (item == null && !await RegistryUnchanged(settings)) return;
         var selected = (ProfileColor)color.SelectedIndex;
         if (item != null && name.Text.Trim() == item.Name && note.Text.Trim() == item.Note && selected == item.Color)

@@ -25,7 +25,7 @@ public sealed partial class LauncherService : ILauncherService
 
     private static string? ReadRoot()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(@"Software\EXBO", false);
+        using var key = Registry.CurrentUser.OpenSubKey(ExboRegistry.Path, false);
         if (key?.GetValue("root", null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string root &&
             key.GetValueKind("root") == RegistryValueKind.String)
             return root;

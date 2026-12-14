@@ -59,7 +59,7 @@ public sealed class AccountStore(string directory, IDataProtector protector) : I
                     doc.Profiles.Any(p => p is null))
                     throw new UnreadableCatalogException();
 
-                // Legacy root-only and label-only entries cannot be applied as EBXO cards.
+                // Legacy root-only and label-only entries cannot be applied as EXBO cards.
                 var profiles = doc.Profiles.Where(p => p.Card != null && p.EbxoRoot != null).ToArray();
                 if (profiles.Any(p => !p.IsValid) || profiles.DistinctBy(p => p.Id).Count() != profiles.Length ||
                     profiles.DistinctBy(p => p.Card.Id).Count() != profiles.Length)

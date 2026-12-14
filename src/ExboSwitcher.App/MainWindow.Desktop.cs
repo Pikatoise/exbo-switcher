@@ -163,16 +163,7 @@ public sealed partial class MainWindow
     private async Task SettingsError(string key)
     {
         BringForward();
-        await ShowDialog(new ContentDialog { XamlRoot = Root.XamlRoot, Title = T("Settings"),
-            Content = T(key), CloseButtonText = T("Close") });
-    }
-
-    private async Task<ContentDialogResult> ShowDialog(ContentDialog dialog)
-    {
-        if (dialogOpen) return ContentDialogResult.None;
-        dialogOpen = true;
-        try { return await dialog.ShowAsync(); }
-        finally { dialogOpen = false; }
+        await Notice(T("Settings"), T(key));
     }
 
     private async void OpenPreferences(object sender, RoutedEventArgs args) => await ShowPreferences();
@@ -199,10 +190,8 @@ public sealed partial class MainWindow
             LauncherResult.AlreadyRunning => "LauncherRunning",
             _ => "LauncherError"
         });
-        var dialog = Dialog(T("OpenLauncher"), message, T("Settings"));
-        dialog.CloseButtonText = T("Close");
-        if (result == LauncherResult.AlreadyRunning) dialog.PrimaryButtonText = "";
-        if (await ShowDialog(dialog) == ContentDialogResult.Primary) await ShowPreferences();
+        if (result == LauncherResult.AlreadyRunning) await Notice(T("OpenLauncher"), message);
+        else if (await Confirm(T("OpenLauncher"), message, T("Settings"), T("Close"))) await ShowPreferences();
     }
 
     private async Task ShowPreferences()
@@ -251,11 +240,11 @@ public sealed partial class MainWindow
                 if (file == null) return;
                 if (launcher.IsValid(file.Path))
                     pathLabel.Text = path = file.Path;
-                else pathLabel.Text = T("InvalidPath") + "\n" + (path ?? T("AutoPath"));
+                else await SettingsError("InvalidPath");
             }
             catch (Exception e) when (e is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or IOException)
             {
-                pathLabel.Text = T("LauncherError");
+                await SettingsError("LauncherError");
             }
         };
         var setup = new Button { Content = T("InitialSetup") };
@@ -268,7 +257,7 @@ public sealed partial class MainWindow
             if (applied.HasFlag(SetupOption.CloseToTray)) close.IsChecked = true;
         };
         panel.Children.Add(setup);
-        if (!await ShowForm(form, panel, 452)) return;
+        if (await ShowForm(form, panel, 452) != FormResult.Primary) return;
         busy = true;
         await sizeWrite;
         var next = preferences with

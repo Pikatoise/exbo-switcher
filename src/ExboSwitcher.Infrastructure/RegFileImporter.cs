@@ -60,7 +60,7 @@ public sealed class RegFileImporter : IRegFileImporter
         Span<byte> label = stackalloc byte[(1024 + 1) * 2];
         int field = 0;
         if (text.Contains('\0')) return ImportStatus.Format;
-        bool header = false, section = false, continued = false;
+        bool header = false, section = false, continued = false, legacy = false;
         int seen = 0, count = 0, trailingZeros = 0;
         foreach (var raw in text.EnumerateLines())
         {
@@ -81,7 +81,8 @@ public sealed class RegFileImporter : IRegFileImporter
                 if (line[0] == '[')
                 {
                     if (section) return ImportStatus.Section;
-                    if (!line.Equals(@"[HKEY_CURRENT_USER\Software\EBXO]", StringComparison.OrdinalIgnoreCase))
+                    legacy = line.Equals(@"[HKEY_CURRENT_USER\Software\EBXO]", StringComparison.OrdinalIgnoreCase);
+                    if (!legacy && !line.Equals(ExboRegistry.Section, StringComparison.OrdinalIgnoreCase))
                         return ImportStatus.Section;
                     section = true;
                     continue;
@@ -90,10 +91,12 @@ public sealed class RegFileImporter : IRegFileImporter
                 int split = line.IndexOf('=');
                 if (split <= 0) return ImportStatus.Parameter;
                 var key = line[..split].TrimEnd();
-                int flag = key.Equals("\"root\"", StringComparison.OrdinalIgnoreCase) ? 8 :
-                    key.Equals("\"EXBO_AUTO\"", StringComparison.OrdinalIgnoreCase) ? 4 :
-                    key.Equals("\"EXBO_LOG\"", StringComparison.OrdinalIgnoreCase) ? 2 :
-                    key.Equals("\"EXBO_ESS\"", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                if (key.Length < 2 || key[0] != '"' || key[^1] != '"') return ImportStatus.Parameter;
+                key = key[1..^1];
+                int flag = key.Equals("root", StringComparison.OrdinalIgnoreCase) ? 8 :
+                    key.Equals(legacy ? "EXBO_AUTO" : ExboRegistry.Auto, StringComparison.OrdinalIgnoreCase) ? 4 :
+                    key.Equals(legacy ? "EXBO_LOG" : ExboRegistry.Login, StringComparison.OrdinalIgnoreCase) ? 2 :
+                    key.Equals(legacy ? "EXBO_ESS" : ExboRegistry.Session, StringComparison.OrdinalIgnoreCase) ? 1 : 0;
                 if (flag == 0) return ImportStatus.Parameter;
                 if ((seen & flag) != 0) return ImportStatus.Duplicate;
                 seen |= flag;

@@ -146,50 +146,87 @@ if ($SyntheticDesktop) {
     if (!$aligned -or !$shifted) { throw 'Incorrect menu position relative to active profile.' }
     Write-Output 'Sign-in to tray and profile menu alignment passed'
     Invoke-Control ManualButton
-    Invoke-Control CloseButton
+    Invoke-Control CloseButton -Owned
     Write-Output 'Direct profile sign-in and manual sign-in cancellation passed'
     Invoke-Control ManualButton
-    Invoke-Control PrimaryButton
+    Invoke-Control PrimaryButton -Owned
     Wait-WindowState $false
-    $key = 'HKCU:\Software\ExboSwitcherDemo\Software\EBXO'
+    $key = 'HKCU:\Software\ExboSwitcherDemo\Software\EXBO'
     if ($env:EXBO_DEMO_SESSION) {
-        $key = 'HKCU:\Software\ExboSwitcherDemo\' + ([guid]$env:EXBO_DEMO_SESSION).ToString('N') + '\Software\EBXO'
+        $key = 'HKCU:\Software\ExboSwitcherDemo\' + ([guid]$env:EXBO_DEMO_SESSION).ToString('N') + '\Software\EXBO'
     }
     $before = Get-ItemProperty -LiteralPath $key
     $newId = "demo-$([guid]::NewGuid())"
-    $newAuto = if ($before.EXBO_AUTO -eq 'true') { 'false' } else { 'true' }
+    $newAuto = if ($before.EXBO_AUTO_AUTH -eq 'true') { 'false' } else { 'true' }
     $newRoot = if ($before.root -eq 'D:\Demo\Updated') { 'C:\Demo\Updated' } else { 'D:\Demo\Updated' }
     Set-ItemProperty -LiteralPath $key -Name root -Value $newRoot
-    Set-ItemProperty -LiteralPath $key -Name EXBO_AUTO -Value $newAuto
-    Set-ItemProperty -LiteralPath $key -Name EXBO_ESS -Value $newId
+    Set-ItemProperty -LiteralPath $key -Name EXBO_AUTO_AUTH -Value $newAuto
+    Set-ItemProperty -LiteralPath $key -Name EXBO_SESSION -Value $newId
     Restore-FromTray
     Start-Sleep -Milliseconds 700
-    Set-ItemProperty -LiteralPath $key -Name EXBO_ESS -Value $before.EXBO_ESS
-    Set-ItemProperty -LiteralPath $key -Name EXBO_AUTO -Value $before.EXBO_AUTO
+    Set-ItemProperty -LiteralPath $key -Name EXBO_SESSION -Value $before.EXBO_SESSION
+    Set-ItemProperty -LiteralPath $key -Name EXBO_AUTO_AUTH -Value $before.EXBO_AUTO_AUTH
     Set-ItemProperty -LiteralPath $key -Name root -Value $before.root
     Invoke-Control SwitchButton
     Wait-WindowState $false
     $updated = Get-ItemProperty -LiteralPath $key
-    if ($updated.EXBO_ESS -cne $newId -or $updated.EXBO_AUTO -ne $newAuto -or
-        $updated.root -ne $newRoot -or $updated.EXBO_LOG -cne $before.EXBO_LOG) {
+    if ($updated.EXBO_SESSION -cne $newId -or $updated.EXBO_AUTO_AUTH -ne $newAuto -or
+        $updated.root -ne $newRoot -or $updated.EXBO_LOGIN -cne $before.EXBO_LOGIN) {
         throw 'Manual sign-in did not persist updated settings.'
     }
     Restore-FromTray
     Start-Sleep -Milliseconds 500
     Write-Output 'Manual sign-in refresh passed'
+    $resize = $main.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
+    $normal = $main.Current.BoundingRectangle
+    $resize.Resize(100, 100)
+    Start-Sleep -Milliseconds 500
+    if (!$process.CloseMainWindow()) { throw 'Could not hide compact window.' }
+    Wait-WindowState $false
+    Set-ItemProperty -LiteralPath $key -Name EXBO_SESSION -Value "demo-$([guid]::NewGuid())"
+    Restore-FromTray
+    $ignore = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'IgnoreProfile')
+    for ($i = 0; $i -lt 40; $i++) {
+        Start-Sleep -Milliseconds 100
+        $offer = $main.FindAll([System.Windows.Automation.TreeScope]::Children,
+            [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
+                $_.Current.NativeWindowHandle -and $_.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $ignore)
+            } | Select-Object -First 1
+        if ($offer) { break }
+    }
+    if (!$offer -or $offer.Current.BoundingRectangle.Width -le $main.Current.BoundingRectangle.Width) {
+        throw 'Profile change prompt was constrained by the compact window.'
+    }
+    $resources = [xml](Get-Content "$PSScriptRoot/../src/ExboSwitcher.App/Strings/ru-RU/Resources.resw" -Raw -Encoding UTF8)
+    $title = ($resources.root.data | Where-Object name -eq 'ChangedProfile').value
+    if ($offer.Current.Name -ne $title) { throw 'Unexpected profile change window title.' }
+    foreach ($id in 'IgnoreProfile','PrimaryButton','CloseButton') {
+        $condition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
+        $part = $offer.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        if (!$part -or $part.Current.IsOffscreen -or !$offer.Current.BoundingRectangle.Contains($part.Current.BoundingRectangle)) {
+            throw "Clipped profile change control $id"
+        }
+    }
+    Invoke-Control CloseButton -Owned
+    Set-ItemProperty -LiteralPath $key -Name EXBO_SESSION -Value $updated.EXBO_SESSION
+    $resize.Resize($normal.Width, $normal.Height)
+    Start-Sleep -Milliseconds 500
+    Write-Output 'Independent profile change prompt at minimum size passed'
     Invoke-Control ProfileMenuButton
     Invoke-Control ManualShortMenuItem
-    Invoke-Control PrimaryButton
+    Invoke-Control PrimaryButton -Owned
     Wait-WindowState $false
-    Set-ItemProperty -LiteralPath $key -Name EXBO_LOG -Value "Other-$([guid]::NewGuid())"
-    Set-ItemProperty -LiteralPath $key -Name EXBO_ESS -Value "demo-$([guid]::NewGuid())"
+    Set-ItemProperty -LiteralPath $key -Name EXBO_LOGIN -Value "Other-$([guid]::NewGuid())"
+    Set-ItemProperty -LiteralPath $key -Name EXBO_SESSION -Value "demo-$([guid]::NewGuid())"
     Restore-FromTray
     # Dismiss the independent offer to add the other account.
-    Invoke-Control CloseButton
+    Invoke-Control CloseButton -Owned
     Invoke-Control SwitchButton
     Wait-WindowState $false
     $original = Get-ItemProperty -LiteralPath $key
-    if ($original.EXBO_LOG -cne $updated.EXBO_LOG -or $original.EXBO_ESS -cne $updated.EXBO_ESS) {
+    if ($original.EXBO_LOGIN -cne $updated.EXBO_LOGIN -or $original.EXBO_SESSION -cne $updated.EXBO_SESSION) {
         throw 'Manual sign-in overwrote the source with a different account.'
     }
     Restore-FromTray
@@ -206,10 +243,10 @@ if ($SyntheticDesktop) {
     }
     $originalMark = $main.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $active)
     Invoke-Control ExportButton
-    Invoke-Control CloseButton
+    Invoke-Control CloseButton -Owned
     Invoke-Control ProfileMenuButton
     Invoke-Control ExportMenuItem
-    Invoke-Control PrimaryButton
+    Invoke-Control PrimaryButton -Owned
     $exportPath = Join-Path $directory "export-$([guid]::NewGuid()).exrg"
     Add-Type -TypeDefinition @'
 using System;
@@ -238,12 +275,12 @@ public static class DemoSaveDialog {
         throw 'Could not set demo export destination.'
     }
     [void][DemoSaveDialog]::PostMessageW($save.Current.NativeWindowHandle, 0xF5, 0, 0)
-    Invoke-Control CloseButton
+    Invoke-Control CloseButton -Owned
     if (!(Test-Path -LiteralPath $exportPath -PathType Leaf)) { throw 'Missing exported demo profile.' }
     try {
         $exportBytes = [IO.File]::ReadAllBytes($exportPath)
         if ($exportBytes.Length -le 33 -or [Text.Encoding]::ASCII.GetString($exportBytes, 0, 4) -cne 'EXRG' -or
-            $exportBytes[4] -ne 1 -or [Text.Encoding]::Unicode.GetString($exportBytes, 33, $exportBytes.Length - 33).Contains('EXBO_ESS')) {
+            $exportBytes[4] -ne 1 -or [Text.Encoding]::Unicode.GetString($exportBytes, 33, $exportBytes.Length - 33).Contains('EXBO_SESSION')) {
             throw 'Unexpected demo profile export.'
         }
     } finally {
@@ -261,10 +298,10 @@ public static class DemoSaveDialog {
 }
 Invoke-Control MoreButton
 Invoke-Control RestartButton
-Invoke-Control CloseButton
+Invoke-Control CloseButton -Owned
 Write-Output 'Restart cancellation passed'
 Invoke-Control AddButton
-Invoke-Control CloseButton
+Invoke-Control CloseButton -Owned
 if (!$process.CloseMainWindow()) { throw 'Close request failed' }
 Restore-FromTray
 Write-Output 'Close to tray and single instance activation passed'

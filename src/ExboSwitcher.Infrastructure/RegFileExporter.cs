@@ -43,11 +43,11 @@ public sealed class RegFileExporter : IRegFileExporter
             {
                 writer.WriteLine("Windows Registry Editor Version 5.00");
                 writer.WriteLine();
-                writer.WriteLine(@"[HKEY_CURRENT_USER\Software\EBXO]");
+                writer.WriteLine(ExboRegistry.Section);
                 writer.WriteLine(Entry("root", root));
-                writer.WriteLine(Entry("EXBO_LOG", card.Name));
-                writer.WriteLine(Entry("EXBO_AUTO", card.Reusable ? "true" : "false"));
-                writer.WriteLine(Entry("EXBO_ESS", card.Id));
+                writer.WriteLine(Entry(ExboRegistry.Login, card.Name));
+                writer.WriteLine(Entry(ExboRegistry.Auto, card.Reusable ? "true" : "false"));
+                writer.WriteLine(Entry(ExboRegistry.Session, card.Id));
             }
             return ExrgFormat.Encrypt(buffer.GetBuffer().AsSpan(0, (int)buffer.Length));
         }

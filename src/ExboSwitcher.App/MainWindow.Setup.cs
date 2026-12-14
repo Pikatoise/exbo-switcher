@@ -71,18 +71,6 @@ public sealed partial class MainWindow
         if (!available.HasFlag(SetupOption.Launcher))
             panel.Children.Add(Label(path == null ? "SetupMissing" : "SetupUnavailable"));
 
-        async Task<bool> Prompt(string message, string? action)
-        {
-            var dialog = new ContentDialog
-            {
-                XamlRoot = panel.XamlRoot, Title = form.Title, Content = T(message),
-                PrimaryButtonText = action == null ? "" : T(action),
-                CloseButtonText = action == null ? T("Close") : T("Cancel"),
-                DefaultButton = ContentDialogButton.Close
-            };
-            return await dialog.ShowAsync() == ContentDialogResult.Primary;
-        }
-
         SetupOption Selected() => choices.Where(pair => pair.Value.IsChecked == true)
             .Aggregate(SetupOption.None, (mask, pair) => mask | pair.Key);
         void Configure(Button apply, Button cancel)
@@ -111,8 +99,8 @@ public sealed partial class MainWindow
                 var changes = new SetupChanges();
                 bool update = external != 0 && settings!.Inspect().Changes(external) != 0;
                 if (update && !await InitialSetup.PrepareAsync(control, path!,
-                    () => Prompt("SetupConfirmClose", "SetupCloseApply"),
-                    () => Prompt("SetupExitManually", "SetupRetry"))) return false;
+                    () => Confirm(form.Title, T("SetupConfirmClose"), T("SetupCloseApply")),
+                    () => Confirm(form.Title, T("SetupExitManually"), T("SetupRetry")))) return false;
 
                 var next = preferences with { InitialSetupCompleted = true,
                     CloseToTray = preferences.CloseToTray || selected.HasFlag(SetupOption.CloseToTray) };
@@ -128,7 +116,7 @@ public sealed partial class MainWindow
             }
             catch (Exception e) when (SetupError(e))
             {
-                await Prompt(e is SetupRollbackException ? "SetupRollbackError" : "SetupFailed", null);
+                await Notice(form.Title, T(e is SetupRollbackException ? "SetupRollbackError" : "SetupFailed"));
                 return false;
             }
             finally
@@ -138,7 +126,7 @@ public sealed partial class MainWindow
             }
         }
 
-        if (!await ShowForm(form, panel, 440, configure: Configure, submit: Submit) && automatic)
+        if (await ShowForm(form, panel, 440, configure: Configure, submit: Submit) != FormResult.Primary && automatic)
         {
             busy = true;
             try

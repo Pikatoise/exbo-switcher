@@ -9,7 +9,7 @@ public sealed class EbxoSettings : IEbxoCardSettings
     public EbxoSettings() : this(Registry.CurrentUser) { }
     public EbxoSettings(RegistryKey hive) => this.hive = hive;
 
-    private static readonly string[] Fields = ["EXBO_LOG", "EXBO_AUTO", "EXBO_ESS"];
+    private static readonly string[] Fields = [ExboRegistry.Login, ExboRegistry.Auto, ExboRegistry.Session];
 
     private static object? Raw(RegistryKey key, string name) =>
         key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
@@ -18,7 +18,7 @@ public sealed class EbxoSettings : IEbxoCardSettings
     {
         try
         {
-            using var key = hive.OpenSubKey(@"Software\EBXO");
+            using var key = hive.OpenSubKey(ExboRegistry.Path);
             if (key == null || Raw(key, "root") is not string root ||
                 key.GetValueKind("root") != RegistryValueKind.String || !InstallationRoot.IsValid(root)) return null;
             var card = EbxoCard.Parse(Raw(key, Fields[0]) as string, Raw(key, Fields[1]) as string,
@@ -30,10 +30,10 @@ public sealed class EbxoSettings : IEbxoCardSettings
 
     public bool TryWriteAutoLogin(bool enabled)
     {
-        const string name = "EXBO_AUTO";
+        const string name = ExboRegistry.Auto;
         try
         {
-            using var key = hive.CreateSubKey(@"Software\EBXO");
+            using var key = hive.CreateSubKey(ExboRegistry.Path);
             var kind = Raw(key, name) == null ? RegistryValueKind.ExpandString : key.GetValueKind(name);
             if (kind is not (RegistryValueKind.String or RegistryValueKind.ExpandString)) return false;
             key.SetValue(name, enabled ? "true" : "false", kind);
@@ -47,7 +47,7 @@ public sealed class EbxoSettings : IEbxoCardSettings
         if (!InstallationRoot.IsValid(root) || !card.IsValid) return false;
         try
         {
-            using var key = hive.CreateSubKey(@"Software\EBXO");
+            using var key = hive.CreateSubKey(ExboRegistry.Path);
             string[] names = ["root", .. Fields];
             string[] values = [root, card.Name, card.Reusable ? "true" : "false", card.Id];
             var previous = names.Select(name => Raw(key, name)).ToArray();

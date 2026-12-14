@@ -13,8 +13,7 @@ public sealed partial class MainWindow
     {
         if (busy || dialogOpen || SelectedProfile is not { } profile) return;
         var title = T("ExportTitle");
-        var confirm = Dialog(title, profile.Name + "\n\n" + T("ExportWarning"), T("ExportContinue"));
-        if (await ShowDialog(confirm) != ContentDialogResult.Primary) return;
+        if (!await Confirm(title, profile.Name + "\n\n" + T("ExportWarning"), T("ExportContinue"))) return;
 
         busy = true;
         try

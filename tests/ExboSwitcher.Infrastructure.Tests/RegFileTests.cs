@@ -9,12 +9,12 @@ public sealed class RegFileTests : IDisposable
         Windows Registry Editor Version 5.00
 
         ; Synthetic fixture
-        [HKEY_CURRENT_USER\Software\EBXO]
+        [HKEY_CURRENT_USER\Software\EXBO]
         "root"="C:\\Test"
-        "EXBO_AUTO"=hex(2):31,00,00,00
-        "EXBO_LOG"=hex(2):25,00,41,00,\
+        "EXBO_AUTO_AUTH"=hex(2):31,00,00,00
+        "EXBO_LOGIN"=hex(2):25,00,41,00,\
            25,00,00,00
-        "EXBO_ESS"=hex(2):42,00,00,00
+        "EXBO_SESSION"=hex(2):42,00,00,00
         """;
     private const string Ebxo = """
         Windows Registry Editor Version 5.00
@@ -40,7 +40,7 @@ public sealed class RegFileTests : IDisposable
         await new RegFileExporter().ExportAsync(path, root, card);
         var bytes = await File.ReadAllBytesAsync(path);
         Assert.True(bytes.AsSpan().StartsWith("EXRG\x01"u8));
-        foreach (var value in new[] { "Windows Registry Editor", "EXBO_ESS", "Профиль", "Игры", "demo-" })
+        foreach (var value in new[] { "Windows Registry Editor", "EXBO_SESSION", "Профиль", "Игры", "demo-" })
         {
             Assert.Equal(-1, bytes.AsSpan().IndexOf(Encoding.Unicode.GetBytes(value)));
             Assert.Equal(-1, bytes.AsSpan().IndexOf(Encoding.UTF8.GetBytes(value)));
@@ -150,10 +150,10 @@ public sealed class RegFileTests : IDisposable
         var path = Path.Combine(folder, "string.reg");
         File.WriteAllText(path, $$"""
             Windows Registry Editor Version 5.00
-            [HKEY_CURRENT_USER\Software\EBXO]
-            "EXBO_LOG"="Example \"A\""
-            "EXBO_AUTO"="{{auto}}"
-            "EXBO_ESS"="%TEMP%"
+            [HKEY_CURRENT_USER\Software\EXBO]
+            "EXBO_LOGIN"="Example \"A\""
+            "EXBO_AUTO_AUTH"="{{auto}}"
+            "EXBO_SESSION"="%TEMP%"
             "root"="C:\\Test"
             """, Encoding.UTF8);
         var inspection = await importer.InspectAsync(path);
@@ -190,9 +190,9 @@ public sealed class RegFileTests : IDisposable
     [InlineData("42,00", "42", ImportStatus.Format)]
     [InlineData("42,00", "00,00", ImportStatus.Format)]
     [InlineData("hex(2)", "hex(7)", ImportStatus.Format)]
-    [InlineData("EXBO_LOG", "Other", ImportStatus.Parameter)]
-    [InlineData("EXBO_LOG", "EXBO_ESS", ImportStatus.Duplicate)]
-    [InlineData(@"Software\EBXO", @"Software\EXBO", ImportStatus.Section)]
+    [InlineData("EXBO_LOGIN", "Other", ImportStatus.Parameter)]
+    [InlineData("EXBO_LOGIN", "EXBO_SESSION", ImportStatus.Duplicate)]
+    [InlineData(@"Software\EXBO", @"Software\Other", ImportStatus.Section)]
     [InlineData("[HKEY", "[-HKEY", ImportStatus.Section)]
     [InlineData("5.00", "4.00", ImportStatus.Header)]
     [InlineData("hex(2):42,00,00,00", "-", ImportStatus.Format)]
@@ -214,7 +214,7 @@ public sealed class RegFileTests : IDisposable
     private static string WithName(string hex)
     {
         int start = Valid.IndexOf("25,00", StringComparison.Ordinal);
-        int end = Valid.IndexOf("\"EXBO_ESS\"", StringComparison.Ordinal);
+        int end = Valid.IndexOf("\"EXBO_SESSION\"", StringComparison.Ordinal);
         return Valid[..start] + hex + ",00,00\n" + Valid[end..];
     }
 

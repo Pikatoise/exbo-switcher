@@ -45,19 +45,15 @@ public sealed partial class MainWindow
         await Run(() => service.ImportCardsAsync(cards), adding: true);
     }
 
-    private Task<ContentDialogResult> Notice(string title, string text) =>
-        ShowDialog(new ContentDialog { XamlRoot = Root.XamlRoot, Title = title,
-            Content = text, CloseButtonText = T("Close") });
-
     private async Task<ImportCard[]> Preview(List<(string File, ImportInspection Inspection)> results)
     {
         var list = new StackPanel { Spacing = 10 };
         var panel = new StackPanel { Spacing = 10 };
         panel.Children.Add(new TextBlock { Text = T("ImportInfo"), TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new ScrollViewer { MaxHeight = Math.Clamp(Root.ActualHeight - 320, 90, 340), Content = list });
+        panel.Children.Add(list);
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
         panel.Children.Add(summary);
-        var dialog = Dialog(T("Import"), panel, T("CreateCards"));
+        Button? create = null;
         var fields = new List<(CheckBox Enabled, TextBox Name, TextBox Root, EbxoCard Card)>();
         var storedIds = service.Profiles.Select(p => p.Card.Id).ToHashSet(StringComparer.Ordinal);
         var seenIds = new HashSet<string>(StringComparer.Ordinal);
@@ -72,7 +68,7 @@ public sealed partial class MainWindow
             bool repeatedId = cards.Any(c => !ids.Add(c.Card.Id));
             bool invalidRoot = cards.Any(c => !InstallationRoot.IsValid(c.EbxoRoot));
             bool valid = !repeatedId && !invalidRoot && cards.All(c => c.Name.Length > 0 && existing.Add(c.Name));
-            dialog.IsPrimaryButtonEnabled = valid && cards.Length > 0;
+            if (create != null) create.IsEnabled = valid && cards.Length > 0;
             summary.Text = repeatedId ? T("DuplicateCard") :
                 invalidRoot ? T("InvalidRoot") :
                 valid ? $"{T("Selected")} {cards.Length} / {results.Count}" : T("NameConflict");
@@ -106,15 +102,20 @@ public sealed partial class MainWindow
             name.TextChanged += (_, _) => Validate();
             path.TextChanged += (_, _) => Validate();
         }
-        Validate();
-        return await ShowDialog(dialog) == ContentDialogResult.Primary ? SelectedCards() : [];
+        var result = await ShowForm(new Window { Title = T("Import") }, panel, 540, configure: (primary, _) =>
+        {
+            create = primary;
+            primary.Content = T("CreateCards");
+            Validate();
+        });
+        return result == FormResult.Primary ? SelectedCards() : [];
     }
 
     private async void UseSelected(object sender, RoutedEventArgs args)
     {
         if (busy || dialogOpen || SelectedProfile is not { } profile) return;
-        var start = Dialog(T("ManualSwitch"), profile.Name + "\n\n" + T("SwitchInfo"), T("OpenLauncher"));
-        if (await ShowDialog(start) == ContentDialogResult.Primary) await ApplyProfile(profile, manual: true);
+        if (await Confirm(T("ManualSwitch"), profile.Name + "\n\n" + T("SwitchInfo"), T("OpenLauncher")))
+            await ApplyProfile(profile, manual: true);
     }
 
     private async void ApplySelected(object sender, RoutedEventArgs args)

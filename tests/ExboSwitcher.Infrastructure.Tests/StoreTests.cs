@@ -44,9 +44,9 @@ public sealed class StoreTests : IDisposable
         try
         {
             Assert.Equal(Result.Success, await service.ApplyCardAsync(service.Profiles[0], new EbxoSettings(hive)));
-            using var key = hive.OpenSubKey(@"Software\EBXO")!;
-            Assert.Equal("Новая карточка", key.GetValue("EXBO_LOG"));
-            Assert.Equal(original.Card.Id, key.GetValue("EXBO_ESS"));
+            using var key = hive.OpenSubKey(@"Software\EXBO")!;
+            Assert.Equal("Новая карточка", key.GetValue("EXBO_LOGIN"));
+            Assert.Equal(original.Card.Id, key.GetValue("EXBO_SESSION"));
         }
         finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(branch); }
     }

@@ -72,11 +72,42 @@ public sealed partial class MainWindow
         }
     }
 
-    private async Task<bool> ShowForm(Window form, FrameworkElement fields, int height, TextBox? name = null,
-        Action<Button, Button>? configure = null, Func<Task<bool>>? submit = null)
+    private enum FormResult { Cancel, Primary, Secondary }
+
+    private Task Notice(string title, string text) => Prompt(title, text);
+
+    private async Task<bool> Confirm(string title, string text, string action, string? close = null) =>
+        await Prompt(title, text, action, close) == FormResult.Primary;
+
+    private Task<FormResult> Prompt(string title, string text, string? action = null, string? close = null,
+        string? secondary = null)
+    {
+        var body = new StackPanel { Spacing = 16, Children = {
+            new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap } } };
+        Button? alternative = null;
+        if (secondary != null)
+        {
+            alternative = new Button { Content = T(secondary), HorizontalAlignment = HorizontalAlignment.Stretch };
+            AutomationProperties.SetAutomationId(alternative, secondary);
+            body.Children.Add(alternative);
+        }
+        return ShowForm(new Window { Title = title }, body, null, secondary: alternative, configure: (primary, cancel) =>
+        {
+            if (action == null) primary.Visibility = Visibility.Collapsed;
+            else primary.Content = action;
+            cancel.Content = close ?? T(action == null ? "Close" : "Cancel");
+        });
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int MessageBoxW(nint owner, string text, string title, uint flags);
+
+    private async Task<FormResult> ShowForm(Window form, FrameworkElement fields, int? height, TextBox? name = null,
+        Action<Button, Button>? configure = null, Func<Task<bool>>? submit = null, Button? secondary = null)
     {
         var parent = formWindow;
-        var owner = WindowNative.GetWindowHandle(parent ?? this);
+        var ownerWindow = parent ?? this;
+        var owner = WindowNative.GetWindowHandle(ownerWindow);
         var handle = WindowNative.GetWindowHandle(form);
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var save = new Button { Content = T("Save"), MinWidth = 110,
@@ -116,7 +147,8 @@ public sealed partial class MainWindow
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Star) } },
             Children = { header, layout }
         };
-        var dismiss = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dismiss = new TaskCompletionSource<FormResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (secondary != null) secondary.Click += (_, _) => dismiss.TrySetResult(FormResult.Secondary);
         bool submitting = false;
         save.Click += async (_, _) =>
         {
@@ -126,7 +158,7 @@ public sealed partial class MainWindow
             save.IsEnabled = cancel.IsEnabled = false;
             try
             {
-                if (submit == null || await submit()) dismiss.TrySetResult(true);
+                if (submit == null || await submit()) dismiss.TrySetResult(FormResult.Primary);
             }
             finally
             {
@@ -138,16 +170,16 @@ public sealed partial class MainWindow
                 }
             }
         };
-        cancel.Click += (_, _) => { if (!submitting) dismiss.TrySetResult(false); };
+        cancel.Click += (_, _) => { if (!submitting) dismiss.TrySetResult(FormResult.Cancel); };
         layout.KeyDown += (_, e) =>
         {
             if (submitting || e.Key != VirtualKey.Escape) return;
             e.Handled = true;
-            dismiss.TrySetResult(false);
+            dismiss.TrySetResult(FormResult.Cancel);
         };
         form.Closed += (_, _) =>
         {
-            dismiss.TrySetResult(false);
+            dismiss.TrySetResult(FormResult.Cancel);
             completed.TrySetResult();
         };
         var dialogPresenter = OverlappedPresenter.Create();
@@ -167,24 +199,33 @@ public sealed partial class MainWindow
         if (SetWindowLong(handle, ownerIndex, owner) == 0 && Marshal.GetLastPInvokeError() != 0)
         {
             form.Close();
-            await Notice(T("Error"), T("FormError"));
-            return false;
+            // Reporting ownership failure through ShowForm would recurse.
+            MessageBoxW(owner, T("FormError"), T("Error"), 0x10);
+            return FormResult.Cancel;
         }
-        var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest);
+        var anchor = ownerWindow.AppWindow;
+        var display = DisplayArea.GetFromWindowId(anchor.Id, DisplayAreaFallback.Nearest);
         var area = display.WorkArea;
-        var scale = Root.XamlRoot.RasterizationScale;
+        var scale = ownerWindow.Content.XamlRoot.RasterizationScale;
         int w = Math.Min(area.Width, (int)Math.Round(460 * scale));
-        int h = Math.Min(area.Height, (int)Math.Round(height * scale));
+        bool isPrompt = height == null;
+        if (isPrompt)
+        {
+            fields.Measure(new Windows.Foundation.Size(Math.Max(1, w / scale - 76), double.PositiveInfinity));
+            // Allow for the title bar, frame, padding, spacing and footer.
+            height = Math.Clamp((int)Math.Ceiling(fields.DesiredSize.Height) + 146, 184, 560);
+        }
+        int h = Math.Min(area.Height, (int)Math.Round(height.GetValueOrDefault() * scale));
         int left = display.OuterBounds.X + area.X, top = display.OuterBounds.Y + area.Y;
         form.AppWindow.MoveAndResize(new(
-            Math.Clamp(AppWindow.Position.X + (AppWindow.Size.Width - w) / 2, left, left + area.Width - w),
-            Math.Clamp(AppWindow.Position.Y + (AppWindow.Size.Height - h) / 2, top, top + area.Height - h), w, h));
+            Math.Clamp(anchor.Position.X + (anchor.Size.Width - w) / 2, left, left + area.Width - w),
+            Math.Clamp(anchor.Position.Y + (anchor.Size.Height - h) / 2, top, top + area.Height - h), w, h));
         bool allowClose = false;
         form.AppWindow.Closing += (_, args) =>
         {
             if (allowClose) return;
             args.Cancel = true;
-            if (!submitting) dismiss.TrySetResult(false);
+            if (!submitting) dismiss.TrySetResult(FormResult.Cancel);
         };
         bool fadeWindow = PrepareFade(handle);
         dialogOpen = true;
@@ -199,8 +240,9 @@ public sealed partial class MainWindow
             else if (fadeWindow) SetLayeredWindowAttributes(handle, 0, 255, 2);
             FormShade.Visibility = Visibility.Visible;
             form.Activate();
-            await FadeForm(handle, fadeWindow, true, dismiss.Task);
-            bool accepted = await dismiss.Task;
+            if (isPrompt) cancel.Focus(FocusState.Programmatic);
+            if (parent == null) await FadeForm(handle, fadeWindow, true, dismiss.Task);
+            var accepted = await dismiss.Task;
             if (!completed.Task.IsCompleted)
             {
                 layout.IsHitTestVisible = false;

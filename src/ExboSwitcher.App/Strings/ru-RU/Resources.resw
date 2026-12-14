@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
   <data name="Add" xml:space="preserve"><value>Добавить профиль</value></data>
-  <data name="RegistryReadError" xml:space="preserve"><value>Не удалось прочитать профиль. Проверьте наличие и значения root, EXBO_LOG, EXBO_AUTO и EXBO_ESS в HKCU\Software\EBXO.</value></data>
+  <data name="RegistryReadError" xml:space="preserve"><value>Не удалось прочитать профиль. Проверьте наличие и значения root, EXBO_LOGIN, EXBO_AUTO_AUTH и EXBO_SESSION в HKCU\Software\EXBO.</value></data>
   <data name="ProfileExists" xml:space="preserve"><value>Профиль уже существует</value></data>
   <data name="UpdateProfile" xml:space="preserve"><value>Обновить профиль?</value></data>
   <data name="Update" xml:space="preserve"><value>Обновить</value></data>
   <data name="UpdateByName" xml:space="preserve"><value>У профиля «{0}» такое же название, но другой идентификатор. Заменить его параметры данными из реестра?</value></data>
   <data name="UpdateById" xml:space="preserve"><value>Идентификатор совпадает с профилем «{0}». Обновить его параметры из реестра и сменить название на «{1}»?</value></data>
-  <data name="UpdateSplit" xml:space="preserve"><value>Название «{1}» занято другим профилем. Обновить профиль «{0}» по идентификатору EXBO_ESS, сохранив его прежнее название?</value></data>
+  <data name="UpdateSplit" xml:space="preserve"><value>Название «{1}» занято другим профилем. Обновить профиль «{0}» по идентификатору EXBO_SESSION, сохранив его прежнее название?</value></data>
   <data name="Find" xml:space="preserve"><value>Поиск профилей</value></data>
   <data name="Empty" xml:space="preserve"><value>Пока нет профилей</value></data>
-  <data name="Intro" xml:space="preserve"><value>Добавьте карточку с параметрами EBXO или импортируйте файл .exrg или .reg.</value></data>
+  <data name="Intro" xml:space="preserve"><value>Добавьте карточку с параметрами EXBO или импортируйте файл .exrg или .reg.</value></data>
   <data name="NoMatch" xml:space="preserve"><value>Ничего не найдено</value></data>
   <data name="TryAgain" xml:space="preserve"><value>Попробуйте изменить запрос.</value></data>
   <data name="Edit" xml:space="preserve"><value>Изменить профиль</value></data>
@@ -70,12 +70,12 @@
   <data name="ImportRoot" xml:space="preserve"><value>Путь установки на этом устройстве</value></data>
   <data name="InvalidRoot" xml:space="preserve"><value>Укажите полный путь к папке установки, например D:\Games\EXBO.</value></data>
   <data name="Checking" xml:space="preserve"><value>Проверка</value></data>
-  <data name="ImportInfo" xml:space="preserve"><value>Профили .exrg расшифровываются автоматически. Файлы .reg должны содержать root, EXBO_LOG, EXBO_AUTO и EXBO_ESS.</value></data>
+  <data name="ImportInfo" xml:space="preserve"><value>Профили .exrg расшифровываются автоматически. Файлы .reg должны содержать root, EXBO_LOGIN, EXBO_AUTO_AUTH и EXBO_SESSION.</value></data>
   <data name="ImportDamagedExport" xml:space="preserve"><value>Не удалось расшифровать профиль. Файл повреждён или имеет неверный формат.</value></data>
   <data name="ImportUnsupportedVersion" xml:space="preserve"><value>Эта версия формата .exrg не поддерживается. Обновите EXBO Switcher.</value></data>
   <data name="ApplyRoot" xml:space="preserve"><value>Войти</value></data>
   <data name="ChooseProfile" xml:space="preserve"><value>Выбрать профиль</value></data>
-  <data name="RootError" xml:space="preserve"><value>Не удалось применить параметры. Проверьте каталог карточек, права доступа и типы значений EBXO.</value></data>
+  <data name="RootError" xml:space="preserve"><value>Не удалось применить параметры. Проверьте каталог карточек, права доступа и типы значений EXBO.</value></data>
   <data name="ImportUnreadable" xml:space="preserve"><value>Не удалось прочитать файл.</value></data>
   <data name="ImportTooLarge" xml:space="preserve"><value>Размер превышает 1 МБ.</value></data>
   <data name="ImportEncoding" xml:space="preserve"><value>Нужен UTF-8 или UTF-16 LE с BOM.</value></data>
@@ -109,9 +109,9 @@
   <data name="IdentityChanged" xml:space="preserve"><value>Путь или процесс лаунчера изменился. Проверьте запущенные экземпляры и путь в настройках.</value></data>
   <data name="CloseFailed" xml:space="preserve"><value>Закрытие не подтверждено. Проверьте состояние лаунчера.</value></data>
   <data name="RestartFailed" xml:space="preserve"><value>Не удалось завершить перезапуск. Проверьте доступ к лаунчеру и папке данных.</value></data>
-  <data name="DuplicateCard" xml:space="preserve"><value>Карточка с таким EXBO_ESS уже есть в каталоге или среди выбранных файлов.</value></data>
+  <data name="DuplicateCard" xml:space="preserve"><value>Карточка с таким EXBO_SESSION уже есть в каталоге или среди выбранных файлов.</value></data>
   <data name="AutoLogin" xml:space="preserve"><value>Автоматический вход</value></data>
-  <data name="AutoLoginWriteError" xml:space="preserve"><value>Настройка сохранена в карточке, но записать EXBO_AUTO в реестр не удалось. Проверьте права доступа и тип параметра.</value></data>
+  <data name="AutoLoginWriteError" xml:space="preserve"><value>Настройка сохранена в карточке, но записать EXBO_AUTO_AUTH в реестр не удалось. Проверьте права доступа и тип параметра.</value></data>
   <data name="ActiveProfile" xml:space="preserve"><value>Активный профиль</value></data>
   <data name="NewProfile" xml:space="preserve"><value>Обнаружен новый профиль</value></data>
   <data name="NewProfileBody" xml:space="preserve"><value>В лаунчере используется профиль «{0}». Добавить его в приложение?</value></data>

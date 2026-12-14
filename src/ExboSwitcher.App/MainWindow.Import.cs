@@ -138,6 +138,7 @@ public sealed partial class MainWindow
                 });
             registrySnapshot = ebxo.ReadSettings();
             Refresh(profile.Id);
+            if (result is not (RestartResult.Opened or RestartResult.Cancelled)) BringForward();
             if (result == RestartResult.RootWriteFailed) await Notice(T("ApplyRoot"), T("RootError"));
             else if (result == RestartResult.Pending) await Notice(T("ApplyRoot"), T("PendingRestart"));
             else if (await HandleRestart(result) == RestartResult.Opened)

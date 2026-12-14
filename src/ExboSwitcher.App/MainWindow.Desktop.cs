@@ -14,6 +14,8 @@ public sealed partial class MainWindow
     private readonly ILauncherService launcher;
     private Preferences preferences = new();
     private TrayIcon? tray;
+    private TrayMenuWindow? trayMenu;
+    private bool openingMenu;
     private bool exiting;
     private bool dialogOpen;
     private bool activationRequested;
@@ -30,11 +32,16 @@ public sealed partial class MainWindow
         tray.MenuRequested += (x, y) => DispatcherQueue.TryEnqueue(() => TrayMenu(x, y));
         tray.Unavailable += () => DispatcherQueue.TryEnqueue(BringForward);
         AppWindow.Closing += OnClosing;
-        Closed += (_, _) => tray.Dispose();
+        Closed += (_, _) =>
+        {
+            trayMenu?.Dismiss();
+            tray.Dispose();
+        };
     }
 
     internal void BringForward()
     {
+        trayMenu?.Dismiss();
         if (formWindow != null)
         {
             formWindow.Activate();
@@ -51,6 +58,7 @@ public sealed partial class MainWindow
 
     private void ToggleVisibility()
     {
+        trayMenu?.Dismiss();
         if (AppWindow.IsVisible && tray?.Available == true && !dialogOpen && !busy &&
             presenter.State != OverlappedPresenterState.Minimized)
             AppWindow.Hide();
@@ -77,47 +85,42 @@ public sealed partial class MainWindow
 
     private async void TrayMenu(int x, int y)
     {
-        if (exiting || tray is null) return;
+        if (exiting || tray is null || openingMenu) return;
         if (!initialized || busy || dialogOpen)
         {
             BringForward();
             return;
         }
-        if (AddButton.IsEnabled) await Run(service.LoadAsync, loading: true);
-        if (exiting || dialogOpen || busy) return;
-        ProfileRow[] rows = AddButton.IsEnabled
-            ? service.Search("").Select(p => new ProfileRow(p)).ToArray() : [];
-        uint command = tray.ShowMenu(x, y, T("Open"), T("OpenLauncher"), T("Add"),
-            T("Settings"), T("Exit"), T("ChooseProfile"), rows);
-        if (command == 0 || busy || dialogOpen) return;
-        if (command == 4)
+        openingMenu = true;
+        try
         {
-            Shutdown();
-            return;
+            trayMenu?.Dismiss();
+            if (AddButton.IsEnabled && !await Run(service.LoadAsync, loading: true)) return;
+            if (exiting || dialogOpen || busy || !tray.Available) return;
+            var active = RegistryProfileId();
+            ProfileRow[] rows = AddButton.IsEnabled
+                ? service.Search("").Where(p => p.Favorite).Take(3)
+                    .Select(p => new ProfileRow(p, p.Id == active ? T("ActiveProfile") : null)).ToArray()
+                : [];
+            var menu = new TrayMenuWindow(rows, T, ExecuteTrayCommand);
+            trayMenu = menu;
+            menu.Closed += (_, _) => { if (trayMenu == menu) trayMenu = null; };
+            menu.ShowAt(x, y, systemSettings.AnimationsEnabled);
         }
-        if (command == 5)
-        {
-            await Launch();
-            return;
-        }
-        if (command == 1)
-        {
-            OpenFromUser();
-            return;
-        }
-        BringForward();
+        finally { openingMenu = false; }
+    }
+
+    private async void ExecuteTrayCommand(TrayCommand command, Guid? id)
+    {
+        if (exiting || busy || dialogOpen) return;
         switch (command)
         {
-            case 2 when AddButton.IsEnabled:
-                await Editor(null);
-                break;
-            case 3:
-                await ShowPreferences();
-                break;
-            case >= 100 when command - 100 < rows.Length:
-                Search.Text = "";
-                Refresh(rows[command - 100].Value.Id);
-                if (SelectedProfile is { } profile) await ApplyProfile(profile);
+            case TrayCommand.Open: OpenFromUser(); break;
+            case TrayCommand.Launch: await Launch(); break;
+            case TrayCommand.Exit: Shutdown(); break;
+            case TrayCommand.Apply when AddButton.IsEnabled:
+                if (service.Profiles.FirstOrDefault(p => p.Id == id && p.Favorite) is { } profile)
+                    await ApplyProfile(profile);
                 break;
         }
     }

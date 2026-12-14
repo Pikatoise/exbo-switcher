@@ -18,6 +18,34 @@
     <GradientStop Color="#282431" Offset="0.78"/>
     <GradientStop Color="#19191A" Offset="1"/>
   </LinearGradientBrush>
+  <Style x:Key="TrayItem" TargetType="Button">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Grid x:Name="Surface" Background="Transparent" CornerRadius="4" Padding="8,0">
+            <VisualStateManager.VisualStateGroups>
+              <VisualStateGroup x:Name="CommonStates">
+                <VisualState x:Name="Normal"/>
+                <VisualState x:Name="PointerOver">
+                  <VisualState.Setters>
+                    <Setter Target="Surface.Background" Value="{StaticResource ButtonBackgroundPointerOver}"/>
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Pressed">
+                  <VisualState.Setters>
+                    <Setter Target="Surface.Background" Value="{StaticResource ListViewItemBackgroundSelected}"/>
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalContentAlignment="Stretch"/>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <Style x:Key="Primary" TargetType="Button">
     <Setter Property="Background" Value="#47212A"/>
     <Setter Property="BorderBrush" Value="#772C32"/>

@@ -344,11 +344,35 @@ if ($SyntheticDesktop) {
     if ($foreground -ne $window) { throw 'Settings did not return focus to the owner.' }
     Write-Output 'Direct focus return on settings close passed'
 }
-# Open the tray context menu and select its last command (Exit).
-[void][TrayTest]::PostMessageW($window, 0x809A, 0x00640064, 0x1007B)
-Start-Sleep -Milliseconds 700
-[void][TrayTest]::PostMessageW($window, 0x100, 0x26, 1)
+function Open-TrayMenu {
+    # The synthetic shell notification does not grant foreground activation.
+    [void](New-Object -ComObject WScript.Shell).AppActivate($process.Id)
+    Start-Sleep -Milliseconds 150
+    [void][TrayTest]::PostMessageW($window, 0x809A, 0x00640064, 0x1007B)
+    for ($i = 0; $i -lt 50; $i++) {
+        Start-Sleep -Milliseconds 100
+        $handle = [TrayTest]::GetForegroundWindow()
+        if (!$handle -or $handle -eq $window) { continue }
+        $popup = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
+        if ($popup.Current.ProcessId -ne $process.Id) { continue }
+        $condition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Button)
+        $buttons = $popup.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        $ids = @($buttons | ForEach-Object { $_.Current.AutomationId }) -join ','
+        if ($ids -notmatch '^TrayOpen,TrayLaunch,(TrayProfile,){0,3}TrayExit$') { continue }
+        if ($SyntheticDesktop -and $buttons.Count -ne 4) { throw "Unexpected demo menu: $ids" }
+        Start-Sleep -Milliseconds 200
+        return $handle
+    }
+    throw "Tray menu did not open with the expected commands: $ids"
+}
+$menu = Open-TrayMenu
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.SendKeys]::SendWait('{ESC}')
 Start-Sleep -Milliseconds 300
-[void][TrayTest]::PostMessageW($window, 0x100, 0x0D, 1)
+if ([TrayTest]::GetForegroundWindow() -eq $menu) { throw 'Escape did not dismiss the menu.' }
+$menu = Open-TrayMenu
+[System.Windows.Forms.SendKeys]::SendWait('{UP}{ENTER}')
 if (!$process.WaitForExit(5000) -or $process.ExitCode -ne 0) { throw 'Application did not exit cleanly' }
 Write-Output 'Settings and shutdown passed'

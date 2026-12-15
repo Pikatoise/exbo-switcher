@@ -137,6 +137,7 @@
   <data name="RegistryChanged" xml:space="preserve"><value>Данные в лаунчере изменились. Повторите добавление профиля.</value></data>
   <data name="FormError" xml:space="preserve"><value>Не удалось открыть диалоговое окно.</value></data>
   <data name="InitialSetup" xml:space="preserve"><value>Первоначальная настройка</value></data>
+  <data name="GitHubProject" xml:space="preserve"><value>Проект на GitHub</value></data>
   <data name="SetupIntro" xml:space="preserve"><value>Выбирайте профиль в Switcher. Он останется в трее, а EXBO Launcher закроется после запуска игры.</value></data>
   <data name="SetupSwitcher" xml:space="preserve"><value>EXBO Switcher</value></data>
   <data name="SetupLauncher" xml:space="preserve"><value>EXBO Launcher</value></data>

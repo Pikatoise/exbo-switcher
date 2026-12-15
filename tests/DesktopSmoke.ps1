@@ -321,6 +321,13 @@ if ($SyntheticDesktop) {
                 $_.Current.NativeWindowHandle -ne 0 -and
                 $_.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $settingsButton)
             } | Select-Object -First 1
+        $link = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'GitHubLink'))
+        if (!$link -or !$link.Current.IsEnabled -or $link.Current.IsOffscreen -or
+            $link.Current.Name -notlike '*GitHub*' -or !$link.Current.IsKeyboardFocusable) {
+            throw 'GitHub link is missing or inaccessible in Settings.'
+        }
         $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $checkBox).GetCurrentPattern(
             [System.Windows.Automation.TogglePattern]::Pattern)
     }

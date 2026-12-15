@@ -224,12 +224,31 @@ public sealed partial class MainWindow
             Setup.Content = text("InitialSetup");
             Warning.Text = text("TrayFailure");
             AutomationProperties.SetAutomationId(Setup, "InitialSetupButton");
+            var project = new HyperlinkButton
+            {
+                NavigateUri = new Uri("https://github.com/Pikatoise/exbo-switcher"),
+                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Accent"],
+                Padding = new Thickness(8, 6, 8, 6),
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal, Spacing = 8,
+                    Children =
+                    {
+                        new TextBlock { Text = text("GitHubProject") },
+                        new FontIcon { Glyph = "\uE8A7", FontSize = 14 }
+                    }
+                }
+            };
+            AutomationProperties.SetName(project, text("GitHubProject"));
+            AutomationProperties.SetAutomationId(project, "GitHubLink");
+            ToolTipService.SetToolTip(project, project.NavigateUri.AbsoluteUri);
+            static Border Divider() => new() { Height = 1, Margin = new Thickness(0, 6, 0, 6),
+                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Outline"] };
             Panel = new StackPanel { Spacing = 6, Children = { Favorites, Close, Startup,
-                new Border { Height = 1, Margin = new Thickness(0, 6, 0, 6),
-                    Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 36, 83, 106)) },
+                Divider(),
                 new TextBlock { Text = "ExboLauncher.exe", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
                 Path, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Pick, Reset } },
-                Warning, Setup } };
+                Warning, Setup, Divider(), project } };
         }
     }
 

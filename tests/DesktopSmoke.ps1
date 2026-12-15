@@ -1,7 +1,7 @@
 param([string]$Executable, [switch]$SyntheticDesktop, [switch]$SetupFromTray)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-if (Get-Process ExboSwitcher.App -ErrorAction SilentlyContinue | Where-Object {
+if (Get-Process ExboSwitcher,ExboSwitcher.App -ErrorAction SilentlyContinue | Where-Object {
     !$SyntheticDesktop -or !$_.Path -or $_.Path -notlike "$(Split-Path $PSScriptRoot)\artifacts\publish\*"
 }) { throw 'Close the running app first.' }
 $directory = Join-Path $env:LOCALAPPDATA ExboSwitcher
@@ -20,7 +20,7 @@ if (!$Executable) {
         Where-Object { $_.Name -match '^(win-x64|\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})$' } |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (!$release) { throw 'No published build found.' }
-    $Executable = Join-Path $release.FullName 'ExboSwitcher.App.exe'
+    $Executable = Join-Path $release.FullName 'ExboSwitcher.exe'
 }
 $path = (Resolve-Path -LiteralPath $Executable).Path
 $showSetup = !(Test-Path "$directory/settings.json") -and !(Test-Path "$directory/profiles.dat") -and

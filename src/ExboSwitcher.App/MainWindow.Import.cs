@@ -8,40 +8,60 @@ namespace ExboSwitcher.App;
 public sealed partial class MainWindow
 {
     private readonly IRegFileImporter importer;
+    private static readonly string[] ImportExtensions = [".exrg", ".reg"];
+    private bool CanImport => !exiting && !busy && !dialogOpen && AddButton.IsEnabled;
 
-    private async void ImportFiles(object sender, RoutedEventArgs args)
+    private void EnableFileDrop()
     {
+        var target = new FileDropTarget(
+            path => ImportExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase) && !Directory.Exists(path),
+            () => CanImport,
+            active => DropHighlight.Visibility = active ? Visibility.Visible : Visibility.Collapsed,
+            paths => DispatcherQueue.TryEnqueue(async () => await ImportAsync(paths)));
+        target.Attach(this);
+    }
+
+    private async Task<string[]> PickImportPaths()
+    {
+        var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(AppWindow.Id);
+        foreach (var extension in ImportExtensions) picker.FileTypeFilter.Add(extension);
+        var files = await picker.PickMultipleFilesAsync();
+        return files?.Select(file => file.Path).ToArray() ?? [];
+    }
+
+    private async void ImportFiles(object sender, RoutedEventArgs args) => await ImportAsync();
+
+    private async Task ImportAsync(string[]? drop = null)
+    {
+        if (!CanImport) return;
         MoreButton.Flyout.Hide();
-        if (busy || dialogOpen || !AddButton.IsEnabled) return;
         busy = true;
         ImportCard[] cards;
-        string errorKey = "ImportPickerError";
+        string errorKey = drop is null ? "ImportPickerError" : "DropError";
         try
         {
-            var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(AppWindow.Id);
-            picker.FileTypeFilter.Add(".exrg");
-            picker.FileTypeFilter.Add(".reg");
-            var files = await picker.PickMultipleFilesAsync();
-            if (files is null || files.Count == 0) return;
+            var paths = drop ?? await PickImportPaths();
+            if (paths.Length == 0) return;
             var results = new List<(string File, ImportInspection Inspection)>();
             ImportButton.IsEnabled = false;
-            foreach (var file in files)
+            foreach (var path in paths)
             {
-                ImportButton.Content = $"{T("Checking")} {results.Count + 1}/{files.Count}";
-                var path = file.Path;
+                ImportButton.Content = $"{T("Checking")} {results.Count + 1}/{paths.Length}";
                 results.Add((Path.GetFileName(path), await importer.InspectAsync(path)));
             }
             errorKey = "ImportPreviewError";
             cards = await Preview(results);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        catch (OperationCanceledException) { return; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
+            or NotSupportedException or System.Runtime.InteropServices.COMException)
         {
             await Notice(T("Import"), T(errorKey));
             return;
         }
         finally
         {
-            ImportButton.Content = T("Import");
+            ImportButton.Content = T("ImportAction");
             ImportButton.IsEnabled = AddButton.IsEnabled;
             busy = false;
         }

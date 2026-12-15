@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$MakePri,
     [Parameter(Mandatory)][string]$Source,
-    [Parameter(Mandatory)][string]$Output
+    [Parameter(Mandatory)][string]$Output,
+    [Parameter(Mandatory)][string]$AppPri
 )
 $ErrorActionPreference = 'Stop'
 $MakePri = (Resolve-Path -LiteralPath $MakePri).Path
@@ -43,9 +44,9 @@ function Get-Candidates([xml]$xml) {
 </resources>
 '@ | Set-Content -LiteralPath (Join-Path $Output 'config.xml') -Encoding ASCII
 
-foreach ($name in 'ExboSwitcher.App.pri','Microsoft.UI.Xaml.Controls.pri','Microsoft.UI.pri','Microsoft.WindowsAppRuntime.pri') {
+foreach ($name in $AppPri,'Microsoft.UI.Xaml.Controls.pri','Microsoft.UI.pri','Microsoft.WindowsAppRuntime.pri') {
     $inputFile = Join-Path $Source $name
-    if ($name -ne 'ExboSwitcher.App.pri' -and !(Test-Path -LiteralPath $inputFile)) { continue }
+    if ($name -ne $AppPri -and !(Test-Path -LiteralPath $inputFile)) { continue }
     $result = Join-Path $Output $name
     $xml = Read-ResourceMap $inputFile
     $authority = $xml.PriInfo.ResourceMap.name

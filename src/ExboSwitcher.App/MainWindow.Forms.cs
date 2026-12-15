@@ -19,9 +19,9 @@ public sealed partial class MainWindow
     {
         public Action? Cancel { get; set; }
         public readonly ScrollViewer Scroll = new();
-        public readonly Button Primary = new() { MinWidth = 110,
+        public readonly Button Primary = new() {
             Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 71, 33, 42)) };
-        public readonly Button CloseButton = new() { MinWidth = 110 };
+        public readonly Button CloseButton = new();
         public readonly Grid Body;
         public readonly TextBlock Caption = new() { FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(22, 0, 56, 0), TextTrimming = TextTrimming.CharacterEllipsis };
@@ -30,12 +30,16 @@ public sealed partial class MainWindow
         {
             AutomationProperties.SetAutomationId(Primary, "PrimaryButton");
             AutomationProperties.SetAutomationId(CloseButton, "CloseButton");
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
-                Spacing = 10, Children = { Primary, CloseButton } };
+            var buttons = new Grid
+            {
+                ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                    new ColumnDefinition { Width = GridLength.Auto } },
+                ColumnSpacing = 10, Children = { Primary, CloseButton }
+            };
             Grid.SetRow(buttons, 1);
             Body = new Grid
             {
-                Padding = new Thickness(22, 16, 22, 18), RowSpacing = 16,
+                RowSpacing = 16,
                 Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 31, 31, 35)),
                 RowDefinitions = { new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
                     new RowDefinition { Height = GridLength.Auto } },
@@ -63,9 +67,20 @@ public sealed partial class MainWindow
                 Cancel();
             };
         }
+
+        public void ConfigureLayout(bool compact)
+        {
+            Body.Padding = compact ? new Thickness(16) : new Thickness(22, 16, 22, 18);
+            Caption.Margin = new Thickness(Body.Padding.Left, 0, 56, 0);
+            Primary.MinWidth = CloseButton.MinWidth = compact ? 94 : 110;
+            Grid.SetColumn(Primary, compact ? 1 : 0);
+            Grid.SetColumn(CloseButton, compact ? 0 : 1);
+            Primary.HorizontalAlignment = HorizontalAlignment.Right;
+            CloseButton.HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        }
     }
 
-    // Keep one native window per nesting level. Only the fields change between dialogs.
+    // Keep one native window per nesting level and reset its layout for every dialog.
     private FormWindow FormHost(string title)
     {
         var owner = formWindow ?? this;
@@ -177,7 +192,8 @@ public sealed partial class MainWindow
     private static extern int MessageBoxW(nint owner, string text, string title, uint flags);
 
     private async Task<FormResult> ShowForm(FormWindow form, FrameworkElement fields, int? height, TextBox? name = null,
-        Action<Button, Button>? configure = null, Func<Task<bool>>? submit = null, Button? secondary = null)
+        Action<Button, Button>? configure = null, Func<Task<bool>>? submit = null, Button? secondary = null,
+        int? compactWidth = null)
     {
         var parent = formWindow;
         var ownerWindow = parent ?? this;
@@ -187,6 +203,7 @@ public sealed partial class MainWindow
         var save = form.Primary;
         var cancel = form.CloseButton;
         var layout = form.Body;
+        form.ConfigureLayout(compactWidth.HasValue);
         layout.IsHitTestVisible = fields.IsHitTestVisible = true;
         save.IsEnabled = cancel.IsEnabled = true;
         save.Visibility = Visibility.Visible;
@@ -253,19 +270,28 @@ public sealed partial class MainWindow
         var display = DisplayArea.GetFromWindowId(anchor.Id, DisplayAreaFallback.Nearest);
         var area = display.WorkArea;
         var scale = ownerWindow.Content.XamlRoot.RasterizationScale;
-        int w = Math.Min(area.Width, (int)Math.Round(460 * scale));
-        bool isPrompt = height == null;
-        if (isPrompt)
+        int w = Math.Min(area.Width, (int)Math.Round((compactWidth ?? 460) * scale));
+        bool isPrompt = height == null && name == null;
+        int MeasureCompactHeight()
+        {
+            var window = form.AppWindow;
+            int frameWidth = window.Size.Width - window.ClientSize.Width;
+            int frameHeight = window.Size.Height - window.ClientSize.Height + 1;
+            form.Content.Measure(new Windows.Foundation.Size(Math.Max(1, (w - frameWidth) / scale), double.PositiveInfinity));
+            return frameHeight + (int)Math.Ceiling(form.Content.DesiredSize.Height * scale);
+        }
+        bool fitContent = compactWidth.HasValue && height == null;
+        if (!fitContent && height == null)
         {
             fields.Measure(new Windows.Foundation.Size(Math.Max(1, w / scale - 76), double.PositiveInfinity));
             // Allow for the title bar, frame, padding, spacing and footer.
             height = Math.Clamp((int)Math.Ceiling(fields.DesiredSize.Height) + 146, 184, 560);
         }
-        int h = Math.Min(area.Height, (int)Math.Round(height.GetValueOrDefault() * scale));
         int left = display.OuterBounds.X + area.X, top = display.OuterBounds.Y + area.Y;
-        form.AppWindow.MoveAndResize(new(
+        void Position(int h) => form.AppWindow.MoveAndResize(new(
             Math.Clamp(anchor.Position.X + (anchor.Size.Width - w) / 2, left, left + area.Width - w),
             Math.Clamp(anchor.Position.Y + (anchor.Size.Height - h) / 2, top, top + area.Height - h), w, h));
+        Position(Math.Min(area.Height, fitContent ? MeasureCompactHeight() : (int)Math.Round(height.GetValueOrDefault() * scale)));
         form.Cancel = () =>
         {
             if (!submitting) dismiss.TrySetResult(FormResult.Cancel);
@@ -283,6 +309,13 @@ public sealed partial class MainWindow
             else if (fadeWindow) SetLayeredWindowAttributes(handle, 0, 255, 2);
             FormShade.Visibility = Visibility.Visible;
             form.Activate();
+            if (fitContent)
+            {
+                // The initial frame metrics and control templates settle on first activation.
+                form.Content.UpdateLayout();
+                int measured = Math.Min(area.Height, MeasureCompactHeight());
+                if (measured != form.AppWindow.Size.Height) Position(measured);
+            }
             if (isPrompt) cancel.Focus(FocusState.Programmatic);
             if (parent == null) await FadeForm(handle, fadeWindow, true, dismiss.Task);
             var accepted = await dismiss.Task;

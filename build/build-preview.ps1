@@ -13,6 +13,8 @@ if ((Test-Path -LiteralPath $artifacts) -and
     throw 'Unexpected artifacts link.'
 }
 $parent = Join-Path $artifacts 'publish'
+$exeName = 'ExboSwitcher.exe'
+$legacyExeName = 'ExboSwitcher.App.exe'
 $inventory = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'runtime-files.txt')
 $knownFiles = $inventory + (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'legacy-runtime-files.txt'))
 $scratch = $null
@@ -27,7 +29,7 @@ try {
     $root = (Resolve-Path -LiteralPath $PublishDirectory).Path
     foreach ($entry in $inventory) {
         if ($entry -notmatch '^[a-zA-Z0-9_./-]+\.(dll|xbf|pri|exe|winmd|mui|png)$' -or
-            $entry -match '(^/|\.\.|examples/)' -or ($entry -like '*.exe' -and $entry -ne 'ExboSwitcher.App.exe')) {
+            $entry -match '(^/|\.\.|examples/)' -or ($entry -like '*.exe' -and $entry -ne $exeName)) {
             throw "Unexpected entry $entry"
         }
         $source = Get-Item -LiteralPath (Join-Path $root $entry)
@@ -50,7 +52,8 @@ try {
     $output = Join-Path $parent (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss')
     $releases = @(Get-ChildItem -LiteralPath $parent -Directory | Where-Object {
         $_.Name -match '^(win-x64|\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})$' -and
-        (Test-Path -LiteralPath (Join-Path $_.FullName 'ExboSwitcher.App.exe') -PathType Leaf)
+        ((Test-Path -LiteralPath (Join-Path $_.FullName $exeName) -PathType Leaf) -or
+         (Test-Path -LiteralPath (Join-Path $_.FullName $legacyExeName) -PathType Leaf))
     })
     if (Test-Path -LiteralPath $output) { throw "Release already exists: $output" }
     $stage = New-Item -ItemType Directory -Path (Join-Path $parent "stage-$([guid]::NewGuid())")
@@ -97,6 +100,7 @@ try {
     }
     [IO.Directory]::Move($stage.FullName, $output)
     $stage = $null
+    $newExe = Join-Path $output $exeName
     foreach ($release in $releases) {
         $previous = $release.FullName
         if ($release.Parent.FullName -ne $parent -or (Resolve-Path -LiteralPath $previous).Path -ne $previous) {
@@ -105,18 +109,19 @@ try {
         # Preserve an existing startup registration only when it points to this release.
         $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
         $command = (Get-ItemProperty -LiteralPath $runKey -Name ExboSwitcher -ErrorAction SilentlyContinue).ExboSwitcher
-        $oldExe = Join-Path $previous 'ExboSwitcher.App.exe'
-        if ($command -in @("`"$oldExe`"", "`"$oldExe`" --tray")) {
-            $newExe = Join-Path $output 'ExboSwitcher.App.exe'
-            Set-ItemProperty -LiteralPath $runKey -Name ExboSwitcher -Value "`"$newExe`" --tray"
+        $oldPaths = @((Join-Path $previous $exeName), (Join-Path $previous $legacyExeName))
+        foreach ($oldExe in $oldPaths) {
+            if ($command -in @("`"$oldExe`"", "`"$oldExe`" --tray")) {
+                Set-ItemProperty -LiteralPath $runKey -Name ExboSwitcher -Value "`"$newExe`" --tray"
+            }
         }
-        if (Get-Process ExboSwitcher.App -ErrorAction SilentlyContinue | Where-Object Path -eq $oldExe) {
+        if (Get-Process ExboSwitcher,ExboSwitcher.App -ErrorAction SilentlyContinue | Where-Object Path -in $oldPaths) {
             Write-Verbose "Keeping running release: $previous"
             continue
         }
         Remove-Item -LiteralPath $previous -Recurse -Force
     }
-    Write-Output (Join-Path $output 'ExboSwitcher.App.exe')
+    Write-Output $newExe
 } finally {
     if ($stage -and $stage.Parent.FullName -eq $parent -and $stage.Name -match '^stage-[0-9a-f-]{36}$' -and
         (Resolve-Path -LiteralPath $stage.FullName).Path -eq $stage.FullName) {

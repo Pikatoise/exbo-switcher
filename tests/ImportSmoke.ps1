@@ -1,5 +1,5 @@
 using namespace System.Windows.Automation
-param([string]$Executable = "$PSScriptRoot\..\artifacts\demo\win-x64\ExboSwitcher.App.exe")
+param([string]$Executable = "$PSScriptRoot\..\artifacts\demo\win-x64\ExboSwitcher.App.exe", [switch]$DragDrop)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $exe = (Resolve-Path -LiteralPath $Executable).Path
@@ -70,6 +70,91 @@ function Get-Field($id, $expected) {
 function Assert-Profile($name) {
     $null = Wait-Element $name (Wait-Element Profiles) ([AutomationElement]::NameProperty)
 }
+function Test-FileDrop {
+    # Exercise the native Windows file drop path without touching the clipboard or clicking.
+    Add-Type -ReferencedAssemblies System.Windows.Forms,System.Drawing -TypeDefinition @'
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+public static class DemoDrop {
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool PostThreadMessage(uint id, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr value);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after,int x,int y,int w,int h,uint flags);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    public static void Send(uint demo, int x, int y, string[] files) {
+        if (Application.OleRequired() != System.Threading.ApartmentState.STA) throw new InvalidOperationException("Use STA.");
+        var context = SetThreadDpiAwarenessContext(new IntPtr(-4));
+        var previous = Cursor.Position;
+        uint thread = GetCurrentThreadId();
+        int ticks = 0;
+        using (var source = new Control())
+        using (var timer = new System.Threading.Timer(delegate {
+            int n = System.Threading.Interlocked.Increment(ref ticks);
+            if (n < 8) {
+                Cursor.Position = new Point(x + n % 2, y);
+                PostThreadMessage(thread, 0x201, new IntPtr(1), new IntPtr((y << 16) | x));
+            }
+            else PostThreadMessage(thread, 0x202, IntPtr.Zero, new IntPtr((y << 16) | x));
+        })) {
+            source.CreateControl();
+            var data = new DataObject();
+            var paths = new System.Collections.Specialized.StringCollection();
+            paths.AddRange(files);
+            data.SetFileDropList(paths);
+            source.QueryContinueDrag += delegate(object sender, QueryContinueDragEventArgs e) {
+                uint pid;
+                GetWindowThreadProcessId(WindowFromPoint(Cursor.Position), out pid);
+                e.Action = e.EscapePressed || pid != demo ? DragAction.Cancel :
+                    ticks < 8 ? DragAction.Continue : DragAction.Drop;
+            };
+            try {
+                Cursor.Position = new Point(x, y);
+                timer.Change(60,60);
+                source.DoDragDrop(data, DragDropEffects.Copy);
+            } finally {
+                timer.Change(-1,-1);
+                Cursor.Position = previous;
+                SetThreadDpiAwarenessContext(context);
+            }
+        }
+    }
+}
+'@
+    [void][DemoDrop]::SetForegroundWindow($app.MainWindowHandle)
+    [void][DemoDrop]::SetWindowPos($app.MainWindowHandle,[IntPtr](-1),0,0,0,0,3)
+    Start-Sleep -Milliseconds 500
+    $bounds = $main.Current.BoundingRectangle
+    $x = [int]($bounds.Left + $bounds.Width / 2)
+    $y = [int]($bounds.Top + $bounds.Height / 2)
+    [IO.File]::WriteAllText("$folder\ignored.txt", 'ignored')
+    [DemoDrop]::Send($app.Id, $x, $y, @("$folder\ignored.txt", $folder))
+    Start-Sleep -Milliseconds 300
+    if (!$main.Current.IsEnabled) { throw 'Unsupported files opened a preview.' }
+    [IO.File]::WriteAllText("$folder\bad.EXRG", 'broken')
+    [DemoDrop]::Send($app.Id, $x, $y, @("$folder\DemoGuest.REG", "$folder\ignored.txt", "$folder\broken.reg", "$folder\bad.EXRG"))
+    [void][DemoDrop]::SetWindowPos($app.MainWindowHandle,[IntPtr](-2),0,0,0,0,3)
+    $null = Wait-Element ImportDamagedExport
+    $null = Wait-Element ImportHeader
+    $null = Get-Field ImportName DemoGuest
+    if ($main.FindAll([TreeScope]::Descendants, [Condition]::TrueCondition) |
+        Where-Object { $_.Current.Name -like '*ignored.txt*' }) { throw 'Unexpected unsupported file.' }
+    Invoke-Button CloseButton
+    $resize = $main.GetCurrentPattern([TransformPattern]::Pattern)
+    $resize.Resize(1,1)
+    Start-Sleep -Milliseconds 500
+    $list = (Wait-Element Profiles).Current.BoundingRectangle
+    [void][DemoDrop]::SetWindowPos($app.MainWindowHandle,[IntPtr](-1),0,0,0,0,3)
+    [DemoDrop]::Send($app.Id, ($list.Left + $list.Width / 2), ($list.Top + $list.Height / 2), @("$folder\DemoTester.reg"))
+    [void][DemoDrop]::SetWindowPos($app.MainWindowHandle,[IntPtr](-2),0,0,0,0,3)
+    $null = Get-Field ImportName DemoTester
+    Invoke-Button CloseButton
+    $resize.Resize($bounds.Width, $bounds.Height)
+    Write-Output 'Mixed and compact file drops, filtering and cancellation passed.'
+}
 function Close-Demo {
     if (!$app.CloseMainWindow() -or !$app.WaitForExit(5000) -or $app.ExitCode -ne 0) {
         throw 'Demo did not exit cleanly.'
@@ -110,6 +195,7 @@ try {
     New-RegistryFixture DemoGuest false
     [IO.File]::WriteAllText("$folder\broken.reg", 'invalid', [Text.Encoding]::Unicode)
     Start-Demo
+    if ($DragDrop) { Test-FileDrop }
     Open-Import 'DemoTester.reg'
     $null = Get-Field ImportName DemoTester
     Invoke-Button CloseButton

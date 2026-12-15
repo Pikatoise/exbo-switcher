@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <AssemblyName Condition="'$(SyntheticDesktop)' != 'true'">ExboSwitcher</AssemblyName>
     <Version>1.0.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -23,7 +24,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../tests/CatalogBenchmark.cs" Condition="'$(SyntheticDesktop)' == 'true' and '$(CatalogBenchmark)' == 'true'" />
-    <LinkerArg Include="/PDBALTPATH:ExboSwitcher.App.pdb" />
+    <LinkerArg Include="/PDBALTPATH:$(AssemblyName).pdb" />
     <ProjectReference Include="../ExboSwitcher.Infrastructure/ExboSwitcher.Infrastructure.csproj" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
@@ -47,9 +48,9 @@
       <FilteredPriDir>$(IntermediateOutputPath)filtered-pri</FilteredPriDir>
     </PropertyGroup>
     <!-- Keep the SDK resource authorities separate. Only publish verified language subsets. -->
-    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\build\Filter-PriLanguages.ps1&quot; -MakePri &quot;$(MakePriExeFullPath)&quot; -Source &quot;$(TargetDir).&quot; -Output &quot;$(FilteredPriDir)&quot;" />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\build\Filter-PriLanguages.ps1&quot; -MakePri &quot;$(MakePriExeFullPath)&quot; -Source &quot;$(TargetDir).&quot; -Output &quot;$(FilteredPriDir)&quot; -AppPri &quot;$(AssemblyName).pri&quot;" />
     <ItemGroup>
-      <WinUIResource Include="$(FilteredPriDir)\ExboSwitcher.App.pri" />
+      <WinUIResource Include="$(FilteredPriDir)\$(AssemblyName).pri" />
       <WinUIResource Condition="'$(WindowsAppSDKSelfContained)' == 'true'" Include="$(FilteredPriDir)\Microsoft.UI.Xaml.Controls.pri;$(FilteredPriDir)\Microsoft.UI.pri;$(FilteredPriDir)\Microsoft.WindowsAppRuntime.pri" />
       <WinUIResource Include="$(TargetDir)App.xbf;$(TargetDir)MainWindow.xbf;$(TargetDir)Theme.xbf" />
     </ItemGroup>

@@ -1,6 +1,6 @@
 App.xbf
-ExboSwitcher.App.exe
-ExboSwitcher.App.pri
+ExboSwitcher.exe
+ExboSwitcher.pri
 MainWindow.xbf
 Microsoft.WindowsAppRuntime.Bootstrap.dll
 Theme.xbf

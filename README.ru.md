@@ -8,6 +8,8 @@
   <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.0/ExboSwitcher_v1.0.0.zip"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-v1.0.0-0969DA?style=for-the-badge" alt="Скачать ExboSwitcher_v1.0.0.zip"></a>
 </p>
 
+<p align="center">Отчёты VirusTotal · <a href="https://www.virustotal.com/gui/file/3943a06b1b4007f5b64e68bdf2f23e9d94177dc74b5d0adf97fe669e699a87ec">ZIP</a> · <a href="https://www.virustotal.com/gui/file/104291d66deb2b18677dd27207ad416a5a377e8282ff2b7bd858422cd97b4b45">EXE</a></p>
+
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/.NET-11-512BD4?style=flat-square" alt=".NET 11">
@@ -17,7 +19,7 @@
 
 <p align="center"><a href="#возможности">Возможности</a> · <a href="#скриншоты">Скриншоты</a> · <a href="#быстрый-старт">Быстрый старт</a></p>
 
-<p align="center"><img src="docs/assets/screenshots/profiles.png" width="849" alt="Четыре демопрофиля и карточка «Авроры» с заметкой и настройкой автовхода"></p>
+<p align="center"><img src="docs/assets/screenshots/profiles.png" width="849" alt="Четыре демопрофиля и карточка RiftWalker с заметкой и настройкой автовхода"></p>
 
 ## О проекте
 
@@ -29,14 +31,14 @@ EXBO Switcher помогает работать с несколькими акк
 >
 > Используйте Switcher только в личных целях и только со своими аккаунтами. Соблюдайте правила игры и пользовательское соглашение EXBO. Не передавайте другим людям свои профили и данные сеансов.
 
-Интерфейс приложения на русском языке. На скриншотах показаны демопрофили, запуск лаунчера имитируется.
+Интерфейс приложения на русском языке. Скриншоты сделаны в демоверсии с вымышленными логинами игроков и имитацией запуска лаунчера.
 
 ## Возможности
 
 - **Поиск по имени.** Цвета и заметки помогают различать профили, а избранные можно закрепить в начале списка.
 - **Переключение аккаунтов.** Дважды щёлкните по профилю, нажмите Enter или выберите избранный профиль в трее.
 - **Обновление сеанса.** Войдите вручную в тот же аккаунт и вернитесь в Switcher, чтобы обновить сохранённый сеанс.
-- **Перенос профилей.** Экспортируйте профиль в зашифрованный файл `.exrg`. При импорте можно проверить один или несколько файлов `.exrg` и совместимых `.reg`.
+- **Перенос профилей.** Экспортируйте профиль в зашифрованный файл `.exrg`. Перед импортом можно проверить один или несколько файлов `.exrg` и совместимых `.reg`. Для предпросмотра достаточно перетащить файлы в главное окно.
 - **Фоновая работа.** Доступны компактный вид списка, автозапуск при входе в Windows и сворачивание в трей при закрытии.
 
 ## Технологии
@@ -60,17 +62,21 @@ Switcher хранит данные в `%LOCALAPPDATA%\ExboSwitcher`. Windows DPA
 ## Скриншоты
 
 <details>
-<summary>Показать пять скриншотов</summary>
+<summary>Показать шесть скриншотов</summary>
+
+<p align="center"><img src="docs/assets/screenshots/compact.png" width="289" alt="Узкое окно с поиском, четырьмя профилями и кнопками управления лаунчером"></p>
+
+<p align="center"><em>Сузьте окно, чтобы скрыть карточку профиля. Для переключения дважды нажмите на имя в списке.</em></p>
 
 <p align="center"><img src="docs/assets/screenshots/tray.png" width="260" alt="Избранные профили в трее"></p>
 
 <p align="center"><em>Выберите избранный профиль прямо в трее.</em></p>
 
-<p align="center"><img src="docs/assets/screenshots/editor.png" width="449" alt="Редактор профиля с выбором цвета и заметкой"></p>
+<p align="center"><img src="docs/assets/screenshots/editor.png" width="249" alt="Редактор профиля RiftWalker с голубой полоской у выбранного цвета и заметкой"></p>
 
 <p align="center"><em>Задайте имя, цвет и заметку для профиля.</em></p>
 
-<p align="center"><img src="docs/assets/screenshots/import.png" width="449" alt="Предпросмотр тестового файла реестра"></p>
+<p align="center"><img src="docs/assets/screenshots/import.png" width="449" alt="Предпросмотр NightStalker.reg с именем профиля и папкой установки"></p>
 
 <p align="center"><em>Перед импортом проверьте имя профиля и папку установки.</em></p>
 
@@ -91,7 +97,7 @@ Switcher хранит данные в `%LOCALAPPDATA%\ExboSwitcher`. Windows DPA
 <details>
 <summary>Установить Switcher и сохранить первый профиль</summary>
 
-1. Скачайте `ExboSwitcher_v1.0.0.zip` кнопкой вверху страницы. Распакуйте все шесть файлов в одну папку и запустите `ExboSwitcher.App.exe`.
+1. Скачайте `ExboSwitcher_v1.0.0.zip` кнопкой вверху страницы. Распакуйте все шесть файлов в одну папку и запустите `ExboSwitcher.exe`.
 2. Если приложение предложит установить Windows App Runtime 2 (x64), согласитесь на установку. Для загрузки нужен интернет.
 3. Проверьте параметры автозапуска и работы в трее. Примените их или пропустите настройку. Если Switcher не нашёл лаунчер, нажмите на шестерёнку и выберите `ExboLauncher.exe`.
 4. Войдите в аккаунт через EXBO Launcher. Вернитесь в Switcher и подтвердите сохранение профиля или нажмите **Добавить профиль**.

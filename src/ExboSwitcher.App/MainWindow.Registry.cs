@@ -1,4 +1,7 @@
 using ExboSwitcher.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
 
 namespace ExboSwitcher.App;
 
@@ -100,10 +103,29 @@ public sealed partial class MainWindow
         return false;
     }
 
-    private async Task<bool> Offer(string title, string body, string action, string id)
+    private Task<FormResult> NewProfilePrompt(string login)
     {
-        var result = await Prompt(title, body, action, T("Later"), "IgnoreProfile");
-        if (result == FormResult.Secondary) await SetIgnored(id, true);
+        var ignore = new Button { Content = T("IgnoreProfile"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetAutomationId(ignore, "IgnoreProfile");
+        var body = new StackPanel { Spacing = 10, Children =
+        {
+            new TextBlock { Text = T("DetectedProfile"), FontSize = 16, TextWrapping = TextWrapping.Wrap },
+            new TextBlock { Text = login, FontSize = 20, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Margin = new Thickness(6, 0, 0, 0), TextWrapping = TextWrapping.Wrap },
+            new TextBlock { Text = T("NewProfileBody"), FontSize = 18, TextAlignment = TextAlignment.Center,
+                Margin = new Thickness(8, 24, 8, 24), TextWrapping = TextWrapping.Wrap },
+            ignore
+        } };
+        return ShowForm(FormHost(T("NewProfile")), body, null, secondary: ignore, compactWidth: 300,
+            configure: (_, cancel) => cancel.Content = T("Later"));
+    }
+
+    private async Task<bool> Offer(EbxoCard card, string? changedBody = null)
+    {
+        var result = changedBody == null
+            ? await NewProfilePrompt(card.Name)
+            : await Prompt(T("ChangedProfile"), changedBody, T("Update"), T("Later"), "IgnoreProfile");
+        if (result == FormResult.Secondary) await SetIgnored(card.Id, true);
         return result == FormResult.Primary;
     }
 

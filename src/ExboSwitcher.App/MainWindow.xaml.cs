@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.Windows.ApplicationModel.Resources;
 using Windows.System;
+using WinRT;
 
 namespace ExboSwitcher.App;
 
@@ -17,7 +18,15 @@ public sealed class ProfileRow(Profile profile, string? activeLabel = null)
     public Visibility ActiveVisibility => activeLabel == null ? Visibility.Collapsed : Visibility.Visible;
     public string ActiveLabel => activeLabel ?? "";
     public string Star => profile.Favorite ? "★ " : "";
-    public SolidColorBrush Marker => new(profile.Color switch
+    public SolidColorBrush Marker => ProfileColorOption.BrushFor(profile.Color);
+    public override string ToString() => Name;
+}
+
+public sealed class ProfileColorOption(ProfileColor color, string name)
+{
+    public string Name => name;
+    public SolidColorBrush Marker => BrushFor(color);
+    internal static SolidColorBrush BrushFor(ProfileColor value) => new(value switch
     {
         ProfileColor.Green => Windows.UI.Color.FromArgb(255, 67, 195, 142),
         ProfileColor.Amber => Windows.UI.Color.FromArgb(255, 240, 177, 78),
@@ -79,7 +88,7 @@ public sealed partial class MainWindow : Window
         ManualButton.Content = new TextBlock { Text = T("ManualShort"), TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Center };
         RestartButton.Content = T("Restart");
-        ImportButton.Content = T("Import");
+        ImportButton.Content = T("ImportAction");
         NoteLabel.Text = T("Note");
         Status.Text = T("Local");
         Retry.Content = T("Retry");
@@ -90,6 +99,7 @@ public sealed partial class MainWindow : Window
         AutomationProperties.SetName(Profiles, T("Profiles"));
         AddButton.IsEnabled = false;
         SetupDesktop();
+        EnableFileDrop();
         AutomationProperties.SetName(MoreButton, T("More"));
         ToolTipService.SetToolTip(MoreButton, T("More"));
         bool externalFocus = false;
@@ -282,9 +292,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
             if (automatic && preferences.IsIgnored(settings.Card.Id)) return;
-            if (target == null && automatic &&
-                !await Offer(T("NewProfile"), string.Format(T("NewProfileBody"), settings.Card.Name), T("Save"), settings.Card.Id))
-                return;
+            if (target == null && automatic && !await Offer(settings.Card)) return;
             if (target != null)
             {
                 var message = T(match switch
@@ -296,7 +304,7 @@ public sealed partial class MainWindow : Window
                 });
                 var body = string.Format(message, target.Name, settings.Card.Name);
                 bool confirmed = automatic
-                    ? await Offer(T("ChangedProfile"), body, T("Update"), card.Id)
+                    ? await Offer(card, body)
                     : await Confirm(T("UpdateProfile"), body, T("Update"));
                 if (confirmed && await RegistryUnchanged(settings))
                 {
@@ -311,13 +319,15 @@ public sealed partial class MainWindow : Window
         var autoLogin = new CheckBox { Content = T("AutoLogin"), IsChecked = settings.Card.Reusable };
         var note = new TextBox { Header = T("Note"), MaxLength = 1000, Text = item?.Note ?? "",
             AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 112 };
-        var color = new ComboBox { Header = T("Color"), HorizontalAlignment = HorizontalAlignment.Stretch };
-        foreach (var value in Enum.GetValues<ProfileColor>()) color.Items.Add(T(value.ToString()));
+        var color = new ComboBox { Header = T("Color"), HorizontalAlignment = HorizontalAlignment.Stretch,
+            ItemTemplate = FrameBorder.Resources["ColorOptionTemplate"].As<DataTemplate>() };
+        foreach (var value in Enum.GetValues<ProfileColor>())
+            color.Items.Add(new ProfileColorOption(value, T(value.ToString())));
         color.SelectedIndex = (int)(item?.Color ?? ProfileColor.Blue);
         var fields = new StackPanel { Spacing = 10, Children = { name, color, note } };
         if (item == null) fields.Children.Insert(1, autoLogin);
         var form = FormHost(T(item is null ? "Add" : "Edit"));
-        if (await ShowForm(form, fields, item == null ? 488 : 440, name) != FormResult.Primary) return;
+        if (await ShowForm(form, fields, null, name, compactWidth: 260) != FormResult.Primary) return;
         if (item == null && !await RegistryUnchanged(settings)) return;
         var selected = (ProfileColor)color.SelectedIndex;
         if (item != null && name.Text.Trim() == item.Name && note.Text.Trim() == item.Note && selected == item.Color)

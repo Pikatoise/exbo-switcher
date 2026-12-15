@@ -72,6 +72,8 @@
   <data name="ManualSwitch" xml:space="preserve"><value>Войти вручную и обновить</value></data>
   <data name="SwitchInfo" xml:space="preserve"><value>Приложение применит настройки профиля и перезапустит лаунчер. После входа вернитесь в EXBO Switcher. Если сеанс изменится, а логин останется прежним, приложение автоматически обновит сеанс, путь установки и настройку автовхода.</value></data>
   <data name="Import" xml:space="preserve"><value>Импорт профиля</value></data>
+  <data name="ImportAction" xml:space="preserve"><value>Импорт профиля (.reg/.exrg)</value></data>
+  <data name="DropError" xml:space="preserve"><value>Не удалось получить файлы. Попробуйте выбрать их через меню импорта.</value></data>
   <data name="Export" xml:space="preserve"><value>Экспортировать</value></data>
   <data name="ExportTitle" xml:space="preserve"><value>Экспортировать профиль</value></data>
   <data name="ExportWarning" xml:space="preserve"><value>Файл .exrg зашифрован, но любой пользователь EXBO Switcher сможет импортировать его без пароля и получить доступ к аккаунту. Передавайте файл только тем, кому доверяете.</value></data>
@@ -129,7 +131,8 @@
   <data name="AutoLoginWriteError" xml:space="preserve"><value>Настройка сохранена в карточке, но записать EXBO_AUTO_AUTH в реестр не удалось. Проверьте права доступа и тип параметра.</value></data>
   <data name="ActiveProfile" xml:space="preserve"><value>Активный профиль</value></data>
   <data name="NewProfile" xml:space="preserve"><value>Обнаружен новый профиль</value></data>
-  <data name="NewProfileBody" xml:space="preserve"><value>В лаунчере используется профиль «{0}». Добавить его в приложение?</value></data>
+  <data name="DetectedProfile" xml:space="preserve"><value>Обнаружен профиль:</value></data>
+  <data name="NewProfileBody" xml:space="preserve"><value>Добавить его в приложение?</value></data>
   <data name="ChangedProfile" xml:space="preserve"><value>Данные профиля изменились</value></data>
   <data name="ChangedProfileBody" xml:space="preserve"><value>Данные профиля «{0}» в лаунчере отличаются от сохранённых. Обновить их в приложении?</value></data>
   <data name="Later" xml:space="preserve"><value>Позже</value></data>

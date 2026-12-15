@@ -52,16 +52,17 @@ public partial class App : Application
             if (await accounts.LoadAsync() != Core.Result.Success || accounts.Profiles.Count != 0) return;
             Core.ImportCard[] cards =
             [
-                new("Аврора", null, @"C:\Games\Demo\Aurora", new("Аврора", true, "demo-aurora")),
-                new("Вега", null, @"C:\Games\Demo\Vega", new("Вега", false, "demo-vega")),
-                new("Орион", null, @"D:\Games\Demo\Orion", new("Орион", true, "demo-orion")),
-                new("Сириус", null, @"D:\Games\Demo\Sirius", new("Сириус", false, "demo-sirius"))
+                new("RiftWalker", null, @"C:\Games\Demo\EXBO", new("RiftWalker", true, "demo-riftwalker")),
+                new("Krot_74", null, @"C:\Games\Demo\EXBO", new("Krot_74", false, "demo-krot")),
+                new("SilentFox", null, @"D:\Games\Demo\EXBO", new("SilentFox", true, "demo-fox")),
+                new("VektorX", null, @"D:\Games\Demo\EXBO", new("VektorX", false, "demo-vektor"))
             ];
             if (await accounts.ImportCardsAsync(cards) != Core.Result.Success) return;
+            string[] notes = ["Основной профиль", "Для игры с друзьями", "Для одиночных вылазок", "Запасной профиль"];
             foreach (var profile in accounts.Profiles)
             {
-                var color = (Core.ProfileColor)Array.FindIndex(cards, c => c.Card.Id == profile.Card.Id);
-                await accounts.EditAsync(profile.Id, profile.Name, "Тестовая карточка · " + profile.Card.Id, color);
+                int index = Array.FindIndex(cards, c => c.Card.Id == profile.Card.Id);
+                await accounts.EditAsync(profile.Id, profile.Name, notes[index], (Core.ProfileColor)index);
             }
             await accounts.ToggleFavoriteAsync(accounts.Profiles[0].Id);
         }).GetAwaiter().GetResult();

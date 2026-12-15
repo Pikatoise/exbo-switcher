@@ -103,15 +103,7 @@ public sealed partial class MainWindow : Window
             // Check before queuing: dialogOpen can be reset before the callback runs.
             bool reload = (externalFocus || pendingManual != null) && !dialogOpen && !checkingOpen && !busy;
             externalFocus = false;
-            if (reload)
-                DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
-                {
-                    if (!minimized && !checkingOpen && !exiting && Root.IsLoaded && initialized && !busy && !dialogOpen && AddButton.IsEnabled)
-                    {
-                        if (pendingManual != null) await CheckOpening();
-                        else await Run(service.LoadAsync, loading: true);
-                    }
-                });
+            if (reload) QueueReload(opening: false);
         };
     }
 
@@ -124,10 +116,13 @@ public sealed partial class MainWindow : Window
             await CheckRestart();
         }
         await CheckOpening();
+#if CATALOG_BENCHMARK
+        await BenchmarkCatalog();
+#endif
     }
 
     private async Task<bool> Run(Func<Task<Result>> operation, bool loading = false, bool adding = false,
-        Guid? selectId = null)
+        Guid? selectId = null, bool selectActive = false)
     {
         if (busy) return false;
         busy = true;
@@ -147,8 +142,9 @@ public sealed partial class MainWindow : Window
             {
                 ImportButton.IsEnabled = AddButton.IsEnabled = Search.IsEnabled = Profiles.IsEnabled = true;
                 Retry.Visibility = Visibility.Collapsed;
-                if (adding || selectId.HasValue) Search.Text = "";
                 registrySnapshot = ebxo.ReadSettings();
+                if (selectActive && AppWindow.IsVisible && !minimized) selectId = RegistryProfileId();
+                if ((adding || selectId.HasValue) && Search.Text.Length != 0) Search.Text = "";
                 Refresh(adding ? service.Profiles.LastOrDefault()?.Id : selectId ?? id);
                 return true;
             }
@@ -165,6 +161,9 @@ public sealed partial class MainWindow : Window
                 BringForward();
                 ImportButton.IsEnabled = AddButton.IsEnabled = Search.IsEnabled = Profiles.IsEnabled = false;
                 Profiles.ItemsSource = null;
+                visibleRows = null;
+                orderedRows = [];
+                renderedCatalog = null;
                 Details.Visibility = Visibility.Collapsed;
                 EmptyPanel.Visibility = Retry.Visibility = Visibility.Visible;
                 EmptyTitle.Text = T("Error");
@@ -178,26 +177,6 @@ public sealed partial class MainWindow : Window
             Root.IsHitTestVisible = true;
             busy = false;
         }
-    }
-
-    private bool refreshingProfiles;
-
-    private void Refresh(Guid? id)
-    {
-        var previousId = SelectedProfile?.Id;
-        var activeId = RegistryProfileId();
-        var rows = service.Search(Search.Text, preferences.FavoritesFirst)
-            .Select(p => new ProfileRow(p, p.Id == activeId ? T("ActiveProfile") : null)).ToArray();
-        // Rebinding clears the selection temporarily. Render only the final selection.
-        refreshingProfiles = true;
-        try
-        {
-            Profiles.ItemsSource = rows;
-            Profiles.SelectedItem = rows.FirstOrDefault(r => r.Value.Id == id) ?? rows.FirstOrDefault();
-        }
-        finally { refreshingProfiles = false; }
-        if (Profiles.SelectedItem is not null) Profiles.ScrollIntoView(Profiles.SelectedItem);
-        ShowDetails(previousId != SelectedProfile?.Id);
     }
 
     private void SearchChanged(object sender, TextChangedEventArgs e)
@@ -337,7 +316,7 @@ public sealed partial class MainWindow : Window
         color.SelectedIndex = (int)(item?.Color ?? ProfileColor.Blue);
         var fields = new StackPanel { Spacing = 10, Children = { name, color, note } };
         if (item == null) fields.Children.Insert(1, autoLogin);
-        var form = new Window { Title = T(item is null ? "Add" : "Edit") };
+        var form = FormHost(T(item is null ? "Add" : "Edit"));
         if (await ShowForm(form, fields, item == null ? 488 : 440, name) != FormResult.Primary) return;
         if (item == null && !await RegistryUnchanged(settings)) return;
         var selected = (ProfileColor)color.SelectedIndex;

@@ -12,6 +12,19 @@ internal sealed unsafe partial class TrayIcon : IDisposable
     private readonly uint taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
     private NotifyData data;
     private GCHandle handle;
+    private nint startupWindow;
+
+    internal static TrayIcon? CreateStartupIcon()
+    {
+        // A message-only HWND would miss the TaskbarCreated broadcast after Explorer restarts.
+        const uint popup = 0x80000000;
+        var hwnd = CreateWindowExW(0, "STATIC", "ExboSwitcher.Tray", popup, 0, 0, 0, 0, 0, 0, 0, 0);
+        if (hwnd == 0) return null;
+        var icon = new TrayIcon(hwnd) { startupWindow = hwnd };
+        if (icon.Available) return icon;
+        icon.Dispose();
+        return null;
+    }
 
     internal bool Available { get; private set; }
     internal event Action? Toggle;
@@ -59,6 +72,12 @@ internal sealed unsafe partial class TrayIcon : IDisposable
         var tray = (TrayIcon)GCHandle.FromIntPtr(context).Target!;
         const uint wmSize = 0x0005;
         const nuint sizeMinimized = 1;
+        if (message == 0x0010 && window == tray.startupWindow) // WM_CLOSE
+        {
+            // Never let the default STATIC procedure destroy our only activation target.
+            tray.Unavailable?.Invoke();
+            return 0;
+        }
         if (message == wmSize && tray.minimized != (wParam == sizeMinimized))
         {
             tray.minimized = wParam == sizeMinimized;
@@ -93,7 +112,15 @@ internal sealed unsafe partial class TrayIcon : IDisposable
             handle.Free();
         if (data.IconHandle != 0) DestroyIcon(data.IconHandle);
         data.IconHandle = 0;
+        if (startupWindow != 0) DestroyWindow(startupWindow);
+        startupWindow = 0;
     }
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint CreateWindowExW(uint extendedStyle, string className, string title, uint style,
+        int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameters);
+    [LibraryImport("user32.dll")]
+    private static partial int DestroyWindow(nint window);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NotifyData

@@ -8,6 +8,8 @@ public sealed partial class MainWindow
     private bool checkingOpen;
     private Profile? pendingManual;
     private bool minimized;
+    private bool reloadQueued;
+    private bool openingQueued;
 
     private Guid? RegistryProfileId()
     {
@@ -21,7 +23,7 @@ public sealed partial class MainWindow
         minimized = false;
         BringForward();
         if (initialized && Root.IsLoaded && !busy && !dialogOpen)
-            _ = CheckOpening();
+            QueueReload(opening: true);
     }
 
     private void TrackRestore(bool isMinimized)
@@ -29,7 +31,23 @@ public sealed partial class MainWindow
         bool restored = minimized && !isMinimized;
         minimized = isMinimized;
         if (restored)
-            DispatcherQueue.TryEnqueue(async () => await CheckOpening());
+            QueueReload(opening: true);
+    }
+
+    // Restore, activation and the instance gate can all signal the same opening.
+    private void QueueReload(bool opening)
+    {
+        openingQueued |= opening;
+        if (reloadQueued) return;
+        reloadQueued = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
+        {
+            bool check = openingQueued || pendingManual != null;
+            reloadQueued = openingQueued = false;
+            if (minimized || checkingOpen || exiting || !Root.IsLoaded || !initialized || busy || dialogOpen ||
+                !AppWindow.IsVisible) return;
+            if (check) await CheckOpening();
+            else if (AddButton.IsEnabled) await Run(service.LoadAsync, loading: true);
+        });
     }
 
     private async Task CheckOpening()
@@ -38,7 +56,7 @@ public sealed partial class MainWindow
         checkingOpen = true;
         try
         {
-            if (!await Run(service.LoadAsync, loading: true)) return;
+            if (!await Run(service.LoadAsync, loading: true, selectActive: pendingManual == null)) return;
             if (!AddButton.IsEnabled || !AppWindow.IsVisible || exiting || minimized) return;
             if (canSaveSize && !preferences.InitialSetupCompleted && !setupOffered)
             {
@@ -60,13 +78,14 @@ public sealed partial class MainWindow
                 // Never offer to rename the source when only the launcher login changed.
                 if (registrySnapshot is not { } latest || latest.Card.Id == applied.Card.Id ||
                     StringComparer.OrdinalIgnoreCase.Equals(latest.Card.Name, applied.Card.Name)) return;
+                if (RegistryProfileId() is { } target)
+                {
+                    Search.Text = "";
+                    Refresh(target);
+                    return;
+                }
             }
-            if (RegistryProfileId() is { } id)
-            {
-                Search.Text = "";
-                Refresh(id);
-            }
-            else await Editor(null, automatic: true);
+            if (RegistryProfileId() == null) await Editor(null, automatic: true);
         }
         finally { checkingOpen = false; }
     }

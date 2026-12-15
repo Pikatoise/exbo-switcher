@@ -13,6 +13,80 @@ namespace ExboSwitcher.App;
 public sealed partial class MainWindow
 {
     private Window? formWindow;
+    private readonly Dictionary<Window, FormWindow> formHosts = [];
+
+    private sealed partial class FormWindow : Window
+    {
+        public Action? Cancel { get; set; }
+        public readonly ScrollViewer Scroll = new();
+        public readonly Button Primary = new() { MinWidth = 110,
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 71, 33, 42)) };
+        public readonly Button CloseButton = new() { MinWidth = 110 };
+        public readonly Grid Body;
+        public readonly TextBlock Caption = new() { FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(22, 0, 56, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+
+        public FormWindow()
+        {
+            AutomationProperties.SetAutomationId(Primary, "PrimaryButton");
+            AutomationProperties.SetAutomationId(CloseButton, "CloseButton");
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
+                Spacing = 10, Children = { Primary, CloseButton } };
+            Grid.SetRow(buttons, 1);
+            Body = new Grid
+            {
+                Padding = new Thickness(22, 16, 22, 18), RowSpacing = 16,
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 31, 31, 35)),
+                RowDefinitions = { new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
+                    new RowDefinition { Height = GridLength.Auto } },
+                Children = { Scroll, buttons }
+            };
+            var header = new Grid
+            {
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 25, 25, 26)),
+                Children = { Caption }
+            };
+            AutomationProperties.SetAutomationId(header, "FormTitleBar");
+            Grid.SetRow(Body, 1);
+            Content = new Grid
+            {
+                RowDefinitions = { new RowDefinition { Height = new GridLength(42) },
+                    new RowDefinition { Height = new GridLength(1, GridUnitType.Star) } },
+                Children = { header, Body }
+            };
+            ExtendsContentIntoTitleBar = true;
+            SetTitleBar(header);
+            AppWindow.Closing += (_, args) =>
+            {
+                if (Cancel == null) return;
+                args.Cancel = true;
+                Cancel();
+            };
+        }
+    }
+
+    // Keep one native window per nesting level. Only the fields change between dialogs.
+    private FormWindow FormHost(string title)
+    {
+        var owner = formWindow ?? this;
+        if (!formHosts.TryGetValue(owner, out var form))
+        {
+            form = new FormWindow();
+            var presenter = OverlappedPresenter.Create();
+            presenter.IsResizable = presenter.IsMinimizable = presenter.IsMaximizable = false;
+            form.AppWindow.SetPresenter(presenter);
+            var titleBar = form.AppWindow.TitleBar;
+            titleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
+            titleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+            titleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
+            titleBar.ButtonInactiveForegroundColor = Microsoft.UI.Colors.LightGray;
+            form.AppWindow.IsShownInSwitchers = false;
+            formHosts.Add(owner, form);
+            form.Closed += (_, _) => formHosts.Remove(owner);
+        }
+        form.Caption.Text = form.Title = title;
+        return form;
+    }
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern nint SetWindowLong(nint window, int index, nint value);
@@ -91,7 +165,7 @@ public sealed partial class MainWindow
             AutomationProperties.SetAutomationId(alternative, secondary);
             body.Children.Add(alternative);
         }
-        return ShowForm(new Window { Title = title }, body, null, secondary: alternative, configure: (primary, cancel) =>
+        return ShowForm(FormHost(title), body, null, secondary: alternative, configure: (primary, cancel) =>
         {
             if (action == null) primary.Visibility = Visibility.Collapsed;
             else primary.Content = action;
@@ -102,7 +176,7 @@ public sealed partial class MainWindow
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int MessageBoxW(nint owner, string text, string title, uint flags);
 
-    private async Task<FormResult> ShowForm(Window form, FrameworkElement fields, int? height, TextBox? name = null,
+    private async Task<FormResult> ShowForm(FormWindow form, FrameworkElement fields, int? height, TextBox? name = null,
         Action<Button, Button>? configure = null, Func<Task<bool>>? submit = null, Button? secondary = null)
     {
         var parent = formWindow;
@@ -110,47 +184,28 @@ public sealed partial class MainWindow
         var owner = WindowNative.GetWindowHandle(ownerWindow);
         var handle = WindowNative.GetWindowHandle(form);
         var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var save = new Button { Content = T("Save"), MinWidth = 110,
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 71, 33, 42)) };
-        var cancel = new Button { Content = T("Cancel"), MinWidth = 110 };
-        AutomationProperties.SetAutomationId(save, "PrimaryButton");
-        AutomationProperties.SetAutomationId(cancel, "CloseButton");
+        var save = form.Primary;
+        var cancel = form.CloseButton;
+        var layout = form.Body;
+        layout.IsHitTestVisible = fields.IsHitTestVisible = true;
+        save.IsEnabled = cancel.IsEnabled = true;
+        save.Visibility = Visibility.Visible;
+        save.Content = T("Save");
+        cancel.Content = T("Cancel");
         configure?.Invoke(save, cancel);
+        void Validate(object sender, TextChangedEventArgs args) => save.IsEnabled = !string.IsNullOrWhiteSpace(name!.Text);
         if (name != null)
         {
-            void Validate() => save.IsEnabled = !string.IsNullOrWhiteSpace(name.Text);
-            name.TextChanged += (_, _) => Validate();
-            Validate();
+            name.TextChanged += Validate;
+            save.IsEnabled = !string.IsNullOrWhiteSpace(name.Text);
         }
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 10, Children = { save, cancel } };
-        Grid.SetRow(buttons, 1);
-        var layout = new Grid
-        {
-            Padding = new Thickness(22, 16, 22, 18), RowSpacing = 16,
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 31, 31, 35)),
-            RowDefinitions = { new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
-                new RowDefinition { Height = GridLength.Auto } },
-            Children = { new ScrollViewer { Content = fields }, buttons }
-        };
-        var header = new Grid
-        {
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 25, 25, 26)),
-            Children = { new TextBlock { Text = form.Title, FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(22, 0, 56, 0), TextTrimming = TextTrimming.CharacterEllipsis } }
-        };
-        AutomationProperties.SetAutomationId(header, "FormTitleBar");
-        Grid.SetRow(layout, 1);
-        form.Content = new Grid
-        {
-            RowDefinitions = { new RowDefinition { Height = new GridLength(42) },
-                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) } },
-            Children = { header, layout }
-        };
+        form.Scroll.Content = fields;
+        form.Scroll.ChangeView(null, 0, null, true);
         var dismiss = new TaskCompletionSource<FormResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (secondary != null) secondary.Click += (_, _) => dismiss.TrySetResult(FormResult.Secondary);
+        void Alternative(object sender, RoutedEventArgs args) => dismiss.TrySetResult(FormResult.Secondary);
+        if (secondary != null) secondary.Click += Alternative;
         bool submitting = false;
-        save.Click += async (_, _) =>
+        async void Save(object sender, RoutedEventArgs args)
         {
             if (submitting || dismiss.Task.IsCompleted) return;
             submitting = true;
@@ -169,32 +224,23 @@ public sealed partial class MainWindow
                     save.IsEnabled = cancel.IsEnabled = true;
                 }
             }
-        };
-        cancel.Click += (_, _) => { if (!submitting) dismiss.TrySetResult(FormResult.Cancel); };
-        layout.KeyDown += (_, e) =>
+        }
+        void Cancel(object sender, RoutedEventArgs args) { if (!submitting) dismiss.TrySetResult(FormResult.Cancel); }
+        void KeyDownHandler(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
         {
             if (submitting || e.Key != VirtualKey.Escape) return;
             e.Handled = true;
             dismiss.TrySetResult(FormResult.Cancel);
-        };
-        form.Closed += (_, _) =>
+        }
+        save.Click += Save;
+        cancel.Click += Cancel;
+        layout.KeyDown += KeyDownHandler;
+        void OnClosed(object sender, WindowEventArgs args)
         {
             dismiss.TrySetResult(FormResult.Cancel);
             completed.TrySetResult();
-        };
-        var dialogPresenter = OverlappedPresenter.Create();
-        dialogPresenter.IsResizable = false;
-        dialogPresenter.IsMinimizable = false;
-        dialogPresenter.IsMaximizable = false;
-        form.AppWindow.SetPresenter(dialogPresenter);
-        form.ExtendsContentIntoTitleBar = true;
-        form.SetTitleBar(header);
-        var titleBar = form.AppWindow.TitleBar;
-        titleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
-        titleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
-        titleBar.ButtonForegroundColor = Microsoft.UI.Colors.White;
-        titleBar.ButtonInactiveForegroundColor = Microsoft.UI.Colors.LightGray;
-        form.AppWindow.IsShownInSwitchers = false;
+        }
+        form.Closed += OnClosed;
         const int ownerIndex = -8;
         if (SetWindowLong(handle, ownerIndex, owner) == 0 && Marshal.GetLastPInvokeError() != 0)
         {
@@ -220,11 +266,8 @@ public sealed partial class MainWindow
         form.AppWindow.MoveAndResize(new(
             Math.Clamp(anchor.Position.X + (anchor.Size.Width - w) / 2, left, left + area.Width - w),
             Math.Clamp(anchor.Position.Y + (anchor.Size.Height - h) / 2, top, top + area.Height - h), w, h));
-        bool allowClose = false;
-        form.AppWindow.Closing += (_, args) =>
+        form.Cancel = () =>
         {
-            if (allowClose) return;
-            args.Cancel = true;
             if (!submitting) dismiss.TrySetResult(FormResult.Cancel);
         };
         bool fadeWindow = PrepareFade(handle);
@@ -247,17 +290,26 @@ public sealed partial class MainWindow
             {
                 layout.IsHitTestVisible = false;
                 if (parent == null) await FadeForm(handle, fadeWindow, false, completed.Task);
-                allowClose = true;
                 // Windows needs an enabled owner when it chooses the next active window.
                 EnableWindow(owner, 1);
                 if (GetForegroundWindow() == handle) SetActiveWindow(owner);
-                if (!completed.Task.IsCompleted) form.Close();
             }
-            await completed.Task;
             return accepted;
         }
         finally
         {
+            form.Cancel = null;
+            if (secondary != null) secondary.Click -= Alternative;
+            if (name != null) name.TextChanged -= Validate;
+            save.Click -= Save;
+            cancel.Click -= Cancel;
+            layout.KeyDown -= KeyDownHandler;
+            if (!completed.Task.IsCompleted)
+            {
+                form.Closed -= OnClosed;
+                form.AppWindow.Hide();
+                form.Scroll.Content = null;
+            }
             if (parent == null) FormShade.Visibility = Visibility.Collapsed;
             Root.IsHitTestVisible = wasHitTestVisible;
             EnableWindow(owner, 1);

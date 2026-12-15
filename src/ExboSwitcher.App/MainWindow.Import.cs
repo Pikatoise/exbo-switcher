@@ -110,7 +110,7 @@ public sealed partial class MainWindow
             name.TextChanged += (_, _) => Validate();
             path.TextChanged += (_, _) => Validate();
         }
-        var result = await ShowForm(new Window { Title = T("Import") }, panel, 540, configure: (primary, _) =>
+        var result = await ShowForm(FormHost(T("Import")), panel, 540, configure: (primary, _) =>
         {
             create = primary;
             primary.Content = T("CreateCards");

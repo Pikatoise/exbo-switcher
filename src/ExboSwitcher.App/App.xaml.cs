@@ -9,10 +9,16 @@ public partial class App : Application
 
     public App() => InitializeComponent();
 
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-        gate = new InstanceGate(() => queue.TryEnqueue(() => window?.OpenFromUser()));
+        bool openingRequested = false;
+        Action? open = null;
+        gate = new InstanceGate(() => queue.TryEnqueue(() =>
+        {
+            openingRequested = true;
+            open?.Invoke();
+        }));
         if (!gate.Primary)
         {
             gate.Dispose();
@@ -27,7 +33,10 @@ public partial class App : Application
 #endif
         var preferences = new Infrastructure.PreferencesStore(directory);
         var protector = new Infrastructure.UserProtector();
-        var store = new Infrastructure.AccountStore(directory, protector);
+        Core.IAccountStore store = new Infrastructure.AccountStore(directory, protector);
+#if CATALOG_BENCHMARK
+        store = new CountingStore(store);
+#endif
 #if SYNTHETIC_DESKTOP
         var launcher = new DemoLauncher(directory);
         var startup = new Infrastructure.StartupRegistration(Environment.ProcessPath!, launcher.Branch);
@@ -57,14 +66,60 @@ public partial class App : Application
             await accounts.ToggleFavoriteAsync(accounts.Profiles[0].Id);
         }).GetAwaiter().GetResult();
 #endif
-        window = new MainWindow(accounts,
-            preferences, launcher, new Infrastructure.RegFileImporter(), new Infrastructure.RegFileExporter(),
-            new Core.LauncherRestart(launcher, journal), journal,
-            startup);
-        window.Closed += (_, _) => gate.Dispose();
+        TrayIcon? startupIcon = null;
+        MainWindow CreateWindow()
+        {
+            startupIcon?.Dispose();
+            startupIcon = null;
+            window = new MainWindow(accounts,
+                preferences, launcher, new Infrastructure.RegFileImporter(), new Infrastructure.RegFileExporter(),
+                new Core.LauncherRestart(launcher, journal), journal, startup);
+            window.Closed += (_, _) => gate.Dispose();
 #if SYNTHETIC_DESKTOP
-        window.Title = "EXBO Switcher · Демо";
+            window.Title = "EXBO Switcher · Демо";
 #endif
-        window.Activate();
+            open = window.OpenFromUser;
+            return window;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains(Infrastructure.StartupRegistration.TrayArgument))
+        {
+            var settings = await PrepareTrayStartup(preferences, startup, accounts, journal);
+            if (!openingRequested && settings != null && (startupIcon = TrayIcon.CreateStartupIcon()) != null)
+            {
+                open = () => CreateWindow().OpenFromUser();
+                void Show() => queue.TryEnqueue(() => open());
+                startupIcon.Toggle += Show;
+                startupIcon.Unavailable += Show;
+                startupIcon.MenuRequested += (x, y) => queue.TryEnqueue(() =>
+                {
+                    if (window == null) CreateWindow().StartWithTrayMenu(settings, x, y);
+                });
+                return;
+            }
+        }
+        CreateWindow().Activate();
+    }
+
+    private static async Task<Infrastructure.Preferences?> PrepareTrayStartup(
+        Infrastructure.PreferencesStore preferences, Infrastructure.StartupRegistration startup,
+        Core.AccountService accounts, Infrastructure.RestartJournal journal)
+    {
+        // Fall back to the normal startup flow for all errors and pending recovery.
+        try
+        {
+#if !SYNTHETIC_DESKTOP
+            startup.UpgradeExistingEntry();
+#endif
+            var settings = await preferences.LoadAsync();
+            if (!settings.InitialSetupCompleted) await preferences.SaveAsync(settings);
+            if (journal.Read() != null || await accounts.LoadAsync() != Core.Result.Success) return null;
+            return settings;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
+            or System.Security.SecurityException or System.Security.Cryptography.CryptographicException)
+        {
+            return null;
+        }
     }
 }

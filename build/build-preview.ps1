@@ -1,17 +1,20 @@
-param([string]$PublishDirectory)
+param([string]$PublishDirectory, [switch]$Archive)
+if ($Archive -and $PublishDirectory) { throw 'Archives require a fresh production build.' }
 $ErrorActionPreference = 'Stop'
-Set-Location $PSScriptRoot
+$repoRoot = Split-Path -Parent $PSScriptRoot
+Set-Location -LiteralPath $repoRoot
 git check-ignore -q -- examples/
 if ($LASTEXITCODE -ne 0 -or (git ls-files -- examples) -or (git log HEAD -- examples)) {
     throw 'Check the private file exclusions.'
 }
-$artifacts = Join-Path $PSScriptRoot 'artifacts'
+$artifacts = Join-Path $repoRoot 'artifacts'
 if ((Test-Path -LiteralPath $artifacts) -and
     ((Get-Item -LiteralPath $artifacts).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
     throw 'Unexpected artifacts link.'
 }
 $parent = Join-Path $artifacts 'publish'
-$inventory = Get-Content runtime-files.txt
+$inventory = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'runtime-files.txt')
+$knownFiles = $inventory + (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'legacy-runtime-files.txt'))
 $scratch = $null
 $stage = $null
 try {
@@ -32,7 +35,7 @@ try {
         $bytes = [IO.File]::ReadAllBytes($source.FullName)
         foreach ($encoding in [Text.Encoding]::ASCII,[Text.Encoding]::Unicode) {
             $content = $encoding.GetString($bytes)
-            foreach ($needle in @($env:USERPROFILE, $PSScriptRoot, "Windows Registry Editor Version 5.00`r`n[HKEY")) {
+            foreach ($needle in @($env:USERPROFILE, $repoRoot, "Windows Registry Editor Version 5.00`r`n[HKEY")) {
                 if ($content.IndexOf($needle, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
                     throw "Local data detected in $entry"
                 }
@@ -61,10 +64,36 @@ try {
         if ($release.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Unexpected link: $previous" }
         foreach ($item in Get-ChildItem -LiteralPath $previous -Force -Recurse) {
             if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-                (!$item.PSIsContainer -and $item.FullName.Substring($previous.Length + 1).Replace('\','/') -notin $inventory)) {
+                (!$item.PSIsContainer -and $item.FullName.Substring($previous.Length + 1).Replace('\','/') -notin $knownFiles)) {
                 throw "Unexpected file in release directory: $item"
             }
         }
+    }
+    if ($Archive) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $version = ([xml](Get-Content -Raw -LiteralPath 'src/ExboSwitcher.App/ExboSwitcher.App.csproj')).Project.PropertyGroup.Version
+        if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a major.minor.patch version.' }
+        $name = "ExboSwitcher_v$version.zip"
+        $zip = Join-Path $scratch.FullName $name
+        $target = Join-Path $artifacts $name
+        [IO.Compression.ZipFile]::CreateFromDirectory($stage.FullName, $zip)
+        $check = Join-Path $scratch.FullName 'unpacked'
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $check)
+        foreach ($entry in $inventory) {
+            $sourceHash = Get-FileHash -LiteralPath (Join-Path $stage.FullName $entry)
+            if ((Get-FileHash -LiteralPath (Join-Path $check $entry)).Hash -ne $sourceHash.Hash) {
+                throw "Archive verification failed: $entry"
+            }
+        }
+        if (Test-Path -LiteralPath $target) {
+            if ((Get-Item -LiteralPath $target).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                throw "Unexpected archive link: $target"
+            }
+            [IO.File]::Replace($zip, $target, (Join-Path $scratch.FullName 'previous.zip'))
+        } else {
+            [IO.File]::Move($zip, $target)
+        }
+        Write-Output $target
     }
     [IO.Directory]::Move($stage.FullName, $output)
     $stage = $null

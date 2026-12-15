@@ -309,6 +309,26 @@ if ($SyntheticDesktop) {
     $originalMark = $main.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $active)
 }
 Invoke-Control SettingsButton
+if ($SyntheticDesktop) {
+    $checkBox = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::CheckBox)
+    $settingsButton = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'InitialSetupButton')
+    function Get-FavoritesToggle {
+        $dialog = $main.FindAll([System.Windows.Automation.TreeScope]::Children,
+            [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
+                $_.Current.NativeWindowHandle -ne 0 -and
+                $_.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $settingsButton)
+            } | Select-Object -First 1
+        $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $checkBox).GetCurrentPattern(
+            [System.Windows.Automation.TogglePattern]::Pattern)
+    }
+    $toggle = Get-FavoritesToggle
+    $savedState = $toggle.Current.ToggleState
+    $toggle.Toggle()
+    if ($toggle.Current.ToggleState -eq $savedState) { throw 'Settings toggle did not change.' }
+}
 Invoke-Control CloseButton -Owned
 if ($SyntheticDesktop) {
     $afterSettings = $main.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $active)
@@ -329,11 +349,28 @@ public static class TrayTest {
 $window = $process.MainWindowHandle
 if ($SyntheticDesktop) {
     Invoke-Control SettingsButton
+    if ((Get-FavoritesToggle).Current.ToggleState -ne $savedState) { throw 'Cancelled settings survived reopening.' }
     $form = [TrayTest]::GetForegroundWindow()
     if ($form -eq $window -or !$form -or
         [System.Windows.Automation.AutomationElement]::FromHandle($form).Current.ProcessId -ne $process.Id) {
         throw 'Settings window did not receive focus.'
     }
+    Add-Type -AssemblyName System.Windows.Forms
+    $settingsWindow = [System.Windows.Automation.AutomationElement]::FromHandle($form)
+    foreach ($attempt in 1..2) {
+        Invoke-Control InitialSetupButton -Owned
+        $nested = [TrayTest]::GetForegroundWindow()
+        if ($nested -eq $form -or $settingsWindow.Current.IsEnabled -or $main.Current.IsEnabled -or
+            [System.Windows.Automation.AutomationElement]::FromHandle($nested).Current.ProcessId -ne $process.Id) {
+            throw 'Nested setup did not take focus and disable its owner.'
+        }
+        [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+        Start-Sleep -Milliseconds 400
+        if ([TrayTest]::GetForegroundWindow() -ne $form -or !$settingsWindow.Current.IsEnabled -or $main.Current.IsEnabled) {
+            throw 'Escape did not restore focus and input to settings alone.'
+        }
+    }
+    Write-Output 'Repeated nested setup cancellation passed'
     [void][TrayTest]::PostMessageW($form, 0x10, 0, 0)
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
@@ -344,7 +381,7 @@ if ($SyntheticDesktop) {
     if ($foreground -ne $window) { throw 'Settings did not return focus to the owner.' }
     Write-Output 'Direct focus return on settings close passed'
 }
-function Open-TrayMenu {
+function Open-TrayMenu([switch]$ChangedFavorites) {
     # The synthetic shell notification does not grant foreground activation.
     [void](New-Object -ComObject WScript.Shell).AppActivate($process.Id)
     Start-Sleep -Milliseconds 150
@@ -361,7 +398,10 @@ function Open-TrayMenu {
         $buttons = $popup.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
         $ids = @($buttons | ForEach-Object { $_.Current.AutomationId }) -join ','
         if ($ids -notmatch '^TrayOpen,TrayLaunch,(TrayProfile,){0,3}TrayExit$') { continue }
-        if ($SyntheticDesktop -and $buttons.Count -ne 4) { throw "Unexpected demo menu: $ids" }
+        $expectedCounts = if ($ChangedFavorites) { 3, 5 } else { 4 }
+        if ($SyntheticDesktop -and $buttons.Count -notin $expectedCounts) {
+            throw "Unexpected demo menu: $ids"
+        }
         Start-Sleep -Milliseconds 200
         return $handle
     }
@@ -372,6 +412,27 @@ Add-Type -AssemblyName System.Windows.Forms
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
 Start-Sleep -Milliseconds 300
 if ([TrayTest]::GetForegroundWindow() -eq $menu) { throw 'Escape did not dismiss the menu.' }
+if ($SyntheticDesktop) {
+    Invoke-Control Favorite
+    $changed = Open-TrayMenu -ChangedFavorites
+    if ($changed -ne $menu) { throw 'The menu window was recreated.' }
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep -Milliseconds 300
+    Invoke-Control Favorite
+    $menu = Open-TrayMenu
+    [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{DOWN}{ENTER}')
+    Wait-WindowState $false
+    Restore-FromTray
+    $menu = Open-TrayMenu
+    [System.Windows.Forms.SendKeys]::SendWait('{DOWN}{ENTER}')
+    # The simulated launcher is already running after applying a favorite.
+    Invoke-Control CloseButton -Owned
+    $menu = Open-TrayMenu
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    Start-Sleep -Milliseconds 500
+    if ([TrayTest]::GetForegroundWindow() -ne $window) { throw 'Open did not activate the main window.' }
+    Write-Output 'Reused tray menu, favorite refresh, apply, launch and open passed'
+}
 $menu = Open-TrayMenu
 [System.Windows.Forms.SendKeys]::SendWait('{UP}{ENTER}')
 if (!$process.WaitForExit(5000) -or $process.ExitCode -ne 0) { throw 'Application did not exit cleanly' }

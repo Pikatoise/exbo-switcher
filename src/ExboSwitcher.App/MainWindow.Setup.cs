@@ -39,7 +39,7 @@ public sealed partial class MainWindow
         }
         catch (Exception e) when (SetupError(e)) { }
 
-        var form = new Window { Title = T("InitialSetup") };
+        var form = FormHost(T("InitialSetup"));
         var panel = new StackPanel { Spacing = 4 };
         var choices = new Dictionary<SetupOption, CheckBox>();
         TextBlock Label(string key) => new() { Text = T(key), TextWrapping = TextWrapping.Wrap };

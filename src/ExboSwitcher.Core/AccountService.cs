@@ -9,6 +9,8 @@ public sealed record Profile(Guid Id, string Name, string Note, ProfileColor Col
 {
     public override string ToString() => nameof(Profile);
 
+    public bool MatchesName(string query) => Name.Contains(query, StringComparison.OrdinalIgnoreCase);
+
     public bool IsValid => Id != Guid.Empty && !string.IsNullOrWhiteSpace(Name)
         && Card is { IsValid: true } && Card.Name == Name && InstallationRoot.IsValid(EbxoRoot)
         && Name.Length <= 80 && Note is { Length: <= 1000 } && Enum.IsDefined(Color)
@@ -56,7 +58,8 @@ public sealed class AccountService(IAccountStore store, TimeProvider clock)
 
     public IEnumerable<Profile> Search(string query, bool favoritesFirst = true, bool recent = false)
     {
-        var matches = Profiles.Where(p => p.Name.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase))
+        string filter = query.Trim();
+        var matches = Profiles.Where(p => p.MatchesName(filter))
             .OrderByDescending(p => favoritesFirst && p.Favorite);
         return (recent ? matches.ThenByDescending(p => p.LastUsed) : matches)
             .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase);

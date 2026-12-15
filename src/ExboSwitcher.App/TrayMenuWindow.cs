@@ -16,13 +16,20 @@ internal enum TrayCommand { Open, Launch, Apply, Exit }
 
 internal sealed partial class TrayMenuWindow : Window
 {
+    internal const int FavoriteLimit = 3;
     private readonly StackPanel panel = new();
     private readonly List<Button> items = [];
-    private bool dismissed;
+    private readonly List<Action<ProfileRow?>> favorites = [];
+    private readonly TextBlock empty = new() { Text = "—", Foreground = Brush("Muted"),
+        VerticalAlignment = VerticalAlignment.Center };
+    private readonly Storyboard fade = new();
+    private bool dismissed = true;
+    private bool shuttingDown;
+    private int presentation;
 
     private static Brush Brush(string key) => (Brush)Application.Current.Resources[key];
 
-    internal TrayMenuWindow(ProfileRow[] rows, Func<string, string> text, Action<TrayCommand, Guid?> execute)
+    internal TrayMenuWindow(Func<string, string> text, Action<TrayCommand, Guid?> execute)
     {
         var presenter = OverlappedPresenter.Create();
         presenter.IsResizable = presenter.IsMaximizable = presenter.IsMinimizable = false;
@@ -40,40 +47,55 @@ internal sealed partial class TrayMenuWindow : Window
         Content = surface;
         surface.PreviewKeyDown += Navigate;
 
-        void Item(TrayCommand command, string label, string glyph, ProfileRow? row = null)
+        void Item(TrayCommand command, string label, string glyph)
         {
             var line = new Grid { ColumnSpacing = 10 };
             line.ColumnDefinitions.Add(new() { Width = new(18) });
             line.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
             line.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
-            if (row == null) line.Children.Add(new FontIcon { Glyph = glyph, FontSize = 15 });
-            else line.Children.Add(new Border { Background = row.Marker, Width = 4, Height = 20, CornerRadius = new(2) });
             var name = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(name, 1);
             line.Children.Add(name);
-            if (row?.ActiveVisibility == Visibility.Visible)
-            {
-                var check = new FontIcon { Glyph = "\uE73E", FontSize = 14,
-                    Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 67, 195, 142)) };
-                Grid.SetColumn(check, 2);
-                line.Children.Add(check);
-            }
             var button = new Button
             {
                 Content = line, Style = Application.Current.Resources["TrayItem"].As<Style>(),
                 FocusVisualPrimaryBrush = Brush("Accent"), FocusVisualPrimaryThickness = new(1),
                 FocusVisualSecondaryThickness = new(0), FocusVisualMargin = new(0), CornerRadius = new(4)
             };
-            AutomationProperties.SetAutomationId(button, row == null ? $"Tray{command}" : "TrayProfile");
-            AutomationProperties.SetName(button, row?.ActiveVisibility == Visibility.Visible
-                ? $"{label}, {row.ActiveLabel}" : label);
-            if (row != null) ToolTipService.SetToolTip(button, label);
+            Guid? profileId = null;
+            if (command == TrayCommand.Apply)
+            {
+                var marker = new Border { Width = 4, Height = 20, CornerRadius = new(2) };
+                var check = new FontIcon { Glyph = "\uE73E", FontSize = 14,
+                    Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 67, 195, 142)) };
+                Grid.SetColumn(check, 2);
+                line.Children.Add(marker);
+                line.Children.Add(check);
+                AutomationProperties.SetAutomationId(button, "TrayProfile");
+                favorites.Add(row =>
+                {
+                    profileId = row?.Value.Id;
+                    button.Visibility = row == null ? Visibility.Collapsed : Visibility.Visible;
+                    name.Text = row?.Name ?? "";
+                    marker.Background = row?.Marker;
+                    check.Visibility = row?.ActiveVisibility ?? Visibility.Collapsed;
+                    AutomationProperties.SetName(button, row?.ActiveVisibility == Visibility.Visible
+                        ? $"{row.Name}, {row.ActiveLabel}" : name.Text);
+                    ToolTipService.SetToolTip(button, row?.Name);
+                });
+            }
+            else
+            {
+                line.Children.Add(new FontIcon { Glyph = glyph, FontSize = 15 });
+                AutomationProperties.SetAutomationId(button, $"Tray{command}");
+                AutomationProperties.SetName(button, label);
+            }
             button.Click += (_, _) =>
             {
-                if (dismissed) return;
+                if (dismissed || button.Visibility != Visibility.Visible) return;
                 Dismiss();
-                execute(command, row?.Value.Id);
+                execute(command, profileId);
             };
             items.Add(button);
             panel.Children.Add(button);
@@ -90,22 +112,39 @@ internal sealed partial class TrayMenuWindow : Window
         header.Children.Add(new FontIcon { Glyph = "\uE734", FontSize = 15, Width = 18 });
         header.Children.Add(new TextBlock { Text = text("Favorite"), Foreground = Brush("Muted"),
             FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
-        if (rows.Length == 0) header.Children.Add(new TextBlock { Text = "—", Foreground = Brush("Muted"),
-            VerticalAlignment = VerticalAlignment.Center });
+        header.Children.Add(empty);
         panel.Children.Add(header);
-        foreach (var row in rows) Item(TrayCommand.Apply, row.Name, "", row);
+        for (int i = 0; i < FavoriteLimit; i++) Item(TrayCommand.Apply, "", "");
         Divider();
         Item(TrayCommand.Exit, text("Exit"), "\uE7E8");
+        var animation = new DoubleAnimation { From = 0, To = 1, Duration = TimeSpan.FromMilliseconds(120) };
+        Storyboard.SetTarget(animation, panel);
+        Storyboard.SetTargetProperty(animation, "Opacity");
+        fade.Children.Add(animation);
         Activated += (_, e) =>
         {
-            if (e.WindowActivationState == WindowActivationState.Deactivated)
-                DispatcherQueue.TryEnqueue(Dismiss);
+            if (dismissed || e.WindowActivationState != WindowActivationState.Deactivated) return;
+            int current = presentation;
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                if (!dismissed && presentation == current && GetForegroundWindow() != WindowNative.GetWindowHandle(this))
+                    Dismiss();
+            });
         };
-        Closed += (_, _) => dismissed = true;
+        AppWindow.Closing += (_, e) =>
+        {
+            if (shuttingDown) return;
+            e.Cancel = true;
+            Dismiss();
+        };
     }
 
-    internal void ShowAt(int x, int y, bool animate)
+    internal void ShowAt(int x, int y, bool animate, ProfileRow[] rows)
     {
+        int current = ++presentation;
+        dismissed = false;
+        empty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        for (int i = 0; i < favorites.Count; i++) favorites[i](rows.ElementAtOrDefault(i));
         var display = DisplayArea.GetFromPoint(new(x, y), DisplayAreaFallback.Nearest);
         var work = display.WorkArea;
         int left = display.OuterBounds.X + work.X, top = display.OuterBounds.Y + work.Y;
@@ -134,19 +173,23 @@ internal sealed partial class TrayMenuWindow : Window
             if (region != 0 && SetWindowRgn(hwnd, region, 1) == 0) DeleteObject(region);
         }
         ClipFrame();
-        panel.Loaded += (_, _) =>
+        void Start()
         {
-            if (dismissed) return;
+            if (dismissed || current != presentation) return;
             ClipFrame();
             items[0].Focus(FocusState.Pointer);
-            if (!animate) return;
-            var fade = new DoubleAnimation { From = 0, To = 1, Duration = TimeSpan.FromMilliseconds(120) };
-            Storyboard.SetTarget(fade, panel);
-            Storyboard.SetTargetProperty(fade, "Opacity");
-            new Storyboard { Children = { fade } }.Begin();
-        };
+            if (animate) fade.Begin();
+        }
+        void Loaded(object sender, RoutedEventArgs args)
+        {
+            panel.Loaded -= Loaded;
+            Start();
+        }
+        bool loaded = panel.IsLoaded;
+        if (!loaded) panel.Loaded += Loaded;
         Activate();
         TrayIcon.SetForegroundWindow(hwnd);
+        if (loaded) Start();
     }
 
     private void Navigate(object sender, KeyRoutedEventArgs e)
@@ -161,7 +204,9 @@ internal sealed partial class TrayMenuWindow : Window
             e.Handled = true;
             int index = items.FindIndex(b => b.FocusState != FocusState.Unfocused);
             int step = e.Key == VirtualKey.Up ? -1 : 1;
-            items[(index + step + items.Count) % items.Count].Focus(FocusState.Keyboard);
+            do { index = (index + step + items.Count) % items.Count; }
+            while (items[index].Visibility == Visibility.Collapsed);
+            items[index].Focus(FocusState.Keyboard);
         }
     }
 
@@ -169,9 +214,19 @@ internal sealed partial class TrayMenuWindow : Window
     {
         if (dismissed) return;
         dismissed = true;
+        fade.Stop();
+        AppWindow.Hide();
+    }
+
+    internal void Shutdown()
+    {
+        shuttingDown = true;
+        Dismiss();
         Close();
     }
 
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
     [LibraryImport("user32.dll")]
     private static partial uint GetDpiForWindow(nint hwnd);
     [LibraryImport("gdi32.dll")]

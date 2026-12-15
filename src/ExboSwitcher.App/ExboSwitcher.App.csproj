@@ -1,10 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
-    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <!-- Resolve the runtime before entering WinUI, including on tray startup. -->
+    <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
+    <WindowsAppSdkIncludeVersionInfo>true</WindowsAppSdkIncludeVersionInfo>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <SelfContained>true</SelfContained>
     <PublishAot>true</PublishAot>
     <IsAotCompatible>true</IsAotCompatible>
@@ -12,14 +18,23 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Switcher.ico</ApplicationIcon>
     <DefineConstants Condition="'$(SyntheticDesktop)' == 'true'">$(DefineConstants);SYNTHETIC_DESKTOP</DefineConstants>
+    <DefineConstants Condition="'$(SyntheticDesktop)' == 'true' and '$(CatalogBenchmark)' == 'true'">$(DefineConstants);CATALOG_BENCHMARK</DefineConstants>
     <DefaultLanguage>ru-RU</DefaultLanguage>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../tests/CatalogBenchmark.cs" Condition="'$(SyntheticDesktop)' == 'true' and '$(CatalogBenchmark)' == 'true'" />
     <LinkerArg Include="/PDBALTPATH:ExboSwitcher.App.pdb" />
     <ProjectReference Include="../ExboSwitcher.Infrastructure/ExboSwitcher.Infrastructure.csproj" />
     <PackageReference Include="Microsoft.WindowsAppSDK" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
   </ItemGroup>
+  <!-- PRI lookup needs the runtime. Embed the same localized strings for preflight. -->
+  <Target Name="PrepareBootstrapResources" BeforeTargets="PrepareForBuild">
+    <Copy SourceFiles="Strings/ru-RU/Resources.resw" DestinationFiles="$(IntermediateOutputPath)Bootstrap.resx" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)Bootstrap.resx" LogicalName="Bootstrap.resources" />
+    </ItemGroup>
+  </Target>
   <Target Name="FilterWinUILanguages" AfterTargets="AddMicrosoftWindowsAppSDKPayloadFilesFromComponents">
     <ItemGroup>
       <None Remove="@(None)" Condition="'%(None.Extension)' == '.mui' and
@@ -28,8 +43,15 @@
   </Target>
   <!-- Unpackaged Native AOT needs the application PRI and compiled views beside the executable. -->
   <Target Name="PublishWinUIResources" AfterTargets="Publish">
+    <PropertyGroup>
+      <FilteredPriDir>$(IntermediateOutputPath)filtered-pri</FilteredPriDir>
+    </PropertyGroup>
+    <!-- Keep the SDK resource authorities separate. Only publish verified language subsets. -->
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\build\Filter-PriLanguages.ps1&quot; -MakePri &quot;$(MakePriExeFullPath)&quot; -Source &quot;$(TargetDir).&quot; -Output &quot;$(FilteredPriDir)&quot;" />
     <ItemGroup>
-      <WinUIResource Include="$(TargetDir)$(AssemblyName).pri;$(TargetDir)App.xbf;$(TargetDir)MainWindow.xbf;$(TargetDir)Theme.xbf" />
+      <WinUIResource Include="$(FilteredPriDir)\ExboSwitcher.App.pri" />
+      <WinUIResource Condition="'$(WindowsAppSDKSelfContained)' == 'true'" Include="$(FilteredPriDir)\Microsoft.UI.Xaml.Controls.pri;$(FilteredPriDir)\Microsoft.UI.pri;$(FilteredPriDir)\Microsoft.WindowsAppRuntime.pri" />
+      <WinUIResource Include="$(TargetDir)App.xbf;$(TargetDir)MainWindow.xbf;$(TargetDir)Theme.xbf" />
     </ItemGroup>
     <Copy SourceFiles="@(WinUIResource)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" />
   </Target>

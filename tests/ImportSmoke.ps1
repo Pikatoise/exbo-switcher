@@ -1,7 +1,8 @@
 using namespace System.Windows.Automation
+param([string]$Executable = "$PSScriptRoot\..\artifacts\demo\win-x64\ExboSwitcher.App.exe")
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$exe = (Resolve-Path "$PSScriptRoot\..\artifacts\demo\win-x64\ExboSwitcher.App.exe").Path
+$exe = (Resolve-Path -LiteralPath $Executable).Path
 if (Get-Process ExboSwitcher.App -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) {
     throw 'Close the running demo first.'
 }

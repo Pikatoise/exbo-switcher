@@ -16,6 +16,19 @@ public sealed class RegFileTests : IDisposable
            25,00,00,00
         "EXBO_SESSION"=hex(2):42,00,00,00
         """;
+    private const string Regedit = """
+        Windows Registry Editor Version 5.00
+
+        [HKEY_CURRENT_USER\Software\EXBO]
+        "root"="C:\\Users\\Demo\\AppData\\Roaming\\EXBO"
+        "EXBO_AUTO_AUTH"=hex(2):74,00,72,00,75,00,65,00,00,00
+        "EXBO_LOGIN"=hex(2):44,00,65,00,6d,00,6f,00,50,00,6c,00,61,00,79,00,65,00,72,\
+          00,00,00
+        "EXBO_SESSION"=hex(2):30,00,31,00,32,00,33,00,34,00,35,00,36,00,37,00,2d,00,38,00,39,\
+          00,61,00,62,00,2d,00,34,00,63,00,64,00,65,00,2d,00,38,00,66,00,61,00,62,00,\
+          2d,00,30,00,31,00,32,00,33,00,34,00,35,00,36,00,37,00,38,00,39,00,61,00,\
+          62,00,00,00
+        """;
     private const string Ebxo = """
         Windows Registry Editor Version 5.00
         [HKEY_CURRENT_USER\Software\EBXO]
@@ -27,6 +40,48 @@ public sealed class RegFileTests : IDisposable
     private readonly string folder = Directory.CreateTempSubdirectory().FullName;
     private readonly RegFileImporter importer = new();
     public void Dispose() => Directory.Delete(folder, true);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ImportsRegeditExportWithSplitUtf16Values(bool reusable)
+    {
+        var path = Path.Combine(folder, "Regedit.reg");
+        var data = reusable ? Regedit : Regedit.Replace("74,00,72,00,75,00,65,00", "66,00,61,00,6c,00,73,00,65,00");
+        await File.WriteAllTextAsync(path, data.ReplaceLineEndings("\r\n") + "\r\n\r\n", Encoding.Unicode);
+        const string root = @"C:\Users\Demo\AppData\Roaming\EXBO";
+        var card = new EbxoCard("DemoPlayer", reusable, "01234567-89ab-4cde-8fab-0123456789ab");
+        var result = await importer.InspectAsync(path);
+        Assert.Equal(new ImportInspection(ImportStatus.Valid, root, card), result);
+
+        var service = new AccountService(new AccountStore(folder, new UserProtector()), TimeProvider.System);
+        Assert.Equal(Result.Success, await service.LoadAsync());
+        var item = new ImportCard(result.Card!.Name, null, result.EbxoRoot!, result.Card);
+        Assert.Equal(Result.Success, await service.ImportCardsAsync([item]));
+        Assert.Equal(Result.Success, await service.LoadAsync());
+        var profile = Assert.Single(service.Profiles);
+        Assert.Equal(card, profile.Card);
+        Assert.Equal(root, profile.EbxoRoot);
+        Assert.Equal(Result.DuplicateCard, await service.ImportCardsAsync([item with { Name = "Another" }]));
+    }
+
+    [Fact]
+    public async Task AcceptsRegeditTerminatorSplitAcrossLines()
+    {
+        var data = Regedit.Replace("62,00,00,00", "62,00,00,\\\r\n  00");
+        Assert.Equal(ImportStatus.Valid, await Inspect(data.ReplaceLineEndings("\r\n")));
+    }
+
+    [Theory]
+    [InlineData("62,00,\\")]
+    [InlineData("62,00,00")]
+    [InlineData("62,00,00,00,63,00,00,00")]
+    [InlineData("62,00")]
+    public async Task RejectsMalformedRegeditSessionWithoutReturningProfileData(string lastLine)
+    {
+        var data = Regedit[..(Regedit.LastIndexOf('\n') + 1)] + "  " + lastLine;
+        Assert.Equal(ImportStatus.Format, await Inspect(data.ReplaceLineEndings("\r\n")));
+    }
 
     [Theory]
     [InlineData(true)]

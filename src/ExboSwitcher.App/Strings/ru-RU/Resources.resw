@@ -75,6 +75,10 @@
   <data name="ImportUnsupportedVersion" xml:space="preserve"><value>Эта версия формата .exrg не поддерживается. Обновите EXBO Switcher.</value></data>
   <data name="ApplyRoot" xml:space="preserve"><value>Войти</value></data>
   <data name="RootError" xml:space="preserve"><value>Не удалось применить параметры. Проверьте каталог карточек, права доступа и типы значений EXBO.</value></data>
+  <data name="ImportAutoLoginOn" xml:space="preserve"><value>Автоматический вход включён</value></data>
+  <data name="ImportAutoLoginOff" xml:space="preserve"><value>Автоматический вход выключен</value></data>
+  <data name="ImportPickerError" xml:space="preserve"><value>Не удалось получить список выбранных файлов. Попробуйте выбрать их ещё раз.</value></data>
+  <data name="ImportPreviewError" xml:space="preserve"><value>Не удалось открыть предварительный просмотр профилей.</value></data>
   <data name="ImportUnreadable" xml:space="preserve"><value>Не удалось прочитать файл.</value></data>
   <data name="ImportTooLarge" xml:space="preserve"><value>Размер превышает 1 МБ.</value></data>
   <data name="ImportEncoding" xml:space="preserve"><value>Нужен UTF-8 или UTF-16 LE с BOM.</value></data>

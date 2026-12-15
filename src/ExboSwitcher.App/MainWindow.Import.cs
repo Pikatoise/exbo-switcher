@@ -1,5 +1,6 @@
 using ExboSwitcher.Core;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace ExboSwitcher.App;
@@ -14,6 +15,7 @@ public sealed partial class MainWindow
         if (busy || dialogOpen || !AddButton.IsEnabled) return;
         busy = true;
         ImportCard[] cards;
+        string errorKey = "ImportPickerError";
         try
         {
             var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(AppWindow.Id);
@@ -26,13 +28,15 @@ public sealed partial class MainWindow
             foreach (var file in files)
             {
                 ImportButton.Content = $"{T("Checking")} {results.Count + 1}/{files.Count}";
-                results.Add((Path.GetFileName(file.Path), await importer.InspectAsync(file.Path)));
+                var path = file.Path;
+                results.Add((Path.GetFileName(path), await importer.InspectAsync(path)));
             }
+            errorKey = "ImportPreviewError";
             cards = await Preview(results);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            await Notice(T("Import"), T("ImportUnreadable"));
+            await Notice(T("Import"), T(errorKey));
             return;
         }
         finally
@@ -81,15 +85,19 @@ public sealed partial class MainWindow
                 storedIds.Contains(card.Id))
             {
                 string key = row.Inspection.Status == ImportStatus.Valid ? "DuplicateCard" : "Import" + row.Inspection.Status;
-                list.Children.Add(new TextBlock { Text = caption + " — " + T(key), TextWrapping = TextWrapping.Wrap });
+                var error = new TextBlock { Text = caption + " — " + T(key), TextWrapping = TextWrapping.Wrap };
+                AutomationProperties.SetAutomationId(error, key);
+                list.Children.Add(error);
                 continue;
             }
-            caption += "\n" + T(card.Reusable ? "Reusable" : "SingleUse");
+            caption += "\n" + T(card.Reusable ? "ImportAutoLoginOn" : "ImportAutoLoginOff");
             bool first = seenIds.Add(card.Id);
             var enabled = new CheckBox { Content = new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap },
                 IsChecked = first, MaxWidth = 350 };
             var name = new TextBox { Text = card.Name, MaxLength = 80, PlaceholderText = T("Name"), IsEnabled = first };
             var path = new TextBox { Text = root, Header = T("ImportRoot"), MaxLength = 1024, IsEnabled = first };
+            AutomationProperties.SetAutomationId(name, "ImportName");
+            AutomationProperties.SetAutomationId(path, "ImportRoot");
             fields.Add((enabled, name, path, card));
             list.Children.Add(enabled);
             list.Children.Add(name);

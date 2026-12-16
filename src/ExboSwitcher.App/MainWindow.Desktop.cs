@@ -212,7 +212,10 @@ public sealed partial class MainWindow
         public readonly CheckBox Close = new(), Favorites = new(), Startup = new();
         public readonly TextBlock Path = new() { TextWrapping = TextWrapping.Wrap };
         public readonly TextBlock Warning = new() { TextWrapping = TextWrapping.Wrap };
-        public readonly Button Pick = new(), Reset = new(), Setup = new();
+        public readonly Button Pick = new(), Reset = new();
+        public readonly CheckBox ExitGame = new(), DisableTray = new();
+        public readonly TextBlock LauncherWarning = new() { TextWrapping = TextWrapping.Wrap };
+        public readonly TextBlock StartupWarning = new() { TextWrapping = TextWrapping.Wrap };
         public readonly StackPanel Panel;
 
         public PreferencesView(Func<string, string> text)
@@ -221,9 +224,13 @@ public sealed partial class MainWindow
             Favorites.Content = text("FavoritesFirst");
             Pick.Content = text("PickPath");
             Reset.Content = text("AutoPath");
-            Setup.Content = text("InitialSetup");
+            ExitGame.Content = new TextBlock { Text = text("SetupExitGame"), TextWrapping = TextWrapping.Wrap };
+            DisableTray.Content = new TextBlock { Text = text("SetupDisableTray"), TextWrapping = TextWrapping.Wrap };
+            StartupWarning.Text = text("StartupUnavailable");
             Warning.Text = text("TrayFailure");
-            AutomationProperties.SetAutomationId(Setup, "InitialSetupButton");
+            AutomationProperties.SetAutomationId(Startup, "SettingsStartup");
+            AutomationProperties.SetAutomationId(ExitGame, "SettingsExitGame");
+            AutomationProperties.SetAutomationId(DisableTray, "SettingsDisableTray");
             var project = new HyperlinkButton
             {
                 NavigateUri = new Uri("https://github.com/Pikatoise/exbo-switcher"),
@@ -244,11 +251,12 @@ public sealed partial class MainWindow
             ToolTipService.SetToolTip(project, project.NavigateUri.AbsoluteUri);
             static Border Divider() => new() { Height = 1, Margin = new Thickness(0, 6, 0, 6),
                 Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Outline"] };
-            Panel = new StackPanel { Spacing = 6, Children = { Favorites, Close, Startup,
+            Panel = new StackPanel { Spacing = 6, Children = { Favorites, Close, Warning, Startup, StartupWarning,
                 Divider(),
                 new TextBlock { Text = "ExboLauncher.exe", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
                 Path, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Pick, Reset } },
-                Warning, Setup, Divider(), project } };
+                new TextBlock { Text = text("SetupLauncher"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
+                ExitGame, DisableTray, LauncherWarning, Divider(), project } };
         }
     }
 
@@ -267,14 +275,40 @@ public sealed partial class MainWindow
         auto.IsEnabled = true;
         auto.IsChecked = false;
         auto.Content = T("Startup");
-        bool previous = false;
-        try { auto.IsChecked = previous = startup.Enabled; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            auto.IsEnabled = false;
-            auto.Content = T("StartupUnavailable");
-        }
+        view.StartupWarning.Visibility = Visibility.Collapsed;
+        try { auto.IsChecked = startup.Enabled; }
+        catch (Exception e) when (SetupError(e)) { view.StartupWarning.Visibility = Visibility.Visible; }
+        bool startupTouched = false;
+        void TouchStartup(object sender, RoutedEventArgs args) => startupTouched = true;
         string? path = preferences.LauncherPath;
+        var control = (ILauncherControl)launcher;
+        string? resolved = null;
+        LauncherSettingsService? settings = null;
+        SetupState initial = default;
+        void ReadLauncher()
+        {
+            resolved = null;
+            settings = null;
+            initial = default;
+            try
+            {
+                resolved = control.Locate(path);
+                if (resolved != null)
+                {
+                    settings = new(resolved);
+                    initial = settings.Inspect();
+                }
+            }
+            catch (Exception e) when (SetupError(e)) { }
+            view.ExitGame.IsEnabled = initial.Available.HasFlag(SetupOption.ExitOnGameStart);
+            view.DisableTray.IsEnabled = initial.Available.HasFlag(SetupOption.DisableTray);
+            view.ExitGame.IsChecked = initial.Configured.HasFlag(SetupOption.ExitOnGameStart);
+            view.DisableTray.IsChecked = initial.Configured.HasFlag(SetupOption.DisableTray);
+            view.LauncherWarning.Text = T(resolved == null ? "SetupMissing" : "SetupUnavailable");
+            view.LauncherWarning.Visibility = initial.Available.HasFlag(SetupOption.Launcher)
+                ? Visibility.Collapsed : Visibility.Visible;
+        }
+        ReadLauncher();
         var pathLabel = view.Path;
         pathLabel.Text = path ?? T("AutoPath");
         var form = FormHost(T("Settings"));
@@ -282,6 +316,7 @@ public sealed partial class MainWindow
         {
             path = null;
             pathLabel.Text = T("AutoPath");
+            ReadLauncher();
         }
         async void Pick(object sender, RoutedEventArgs args)
         {
@@ -292,7 +327,10 @@ public sealed partial class MainWindow
                 var file = await picker.PickSingleFileAsync();
                 if (file == null) return;
                 if (launcher.IsValid(file.Path))
+                {
                     pathLabel.Text = path = file.Path;
+                    ReadLauncher();
+                }
                 else await SettingsError("InvalidPath");
             }
             catch (Exception e) when (e is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or IOException)
@@ -300,53 +338,60 @@ public sealed partial class MainWindow
                 await SettingsError("LauncherError");
             }
         }
-        async void Setup(object sender, RoutedEventArgs args)
+        async Task<bool> Submit()
         {
-            if (formWindow != form) return;
-            var applied = await ShowInitialSetup(path, automatic: false);
-            if (applied.HasFlag(SetupOption.Startup)) auto.IsChecked = previous = true;
-            if (applied.HasFlag(SetupOption.CloseToTray)) close.IsChecked = true;
+            busy = true;
+            var error = "SetupFailed";
+            try
+            {
+                await sizeWrite;
+                var desired = (view.ExitGame.IsChecked == true ? SetupOption.ExitOnGameStart : 0)
+                    | (view.DisableTray.IsChecked == true ? SetupOption.DisableTray : 0);
+                var mask = (desired ^ initial.Configured) & initial.Available;
+                if (mask != 0)
+                {
+                    if (!StringComparer.OrdinalIgnoreCase.Equals(control.Locate(path), resolved))
+                        throw new IOException("Launcher changed.");
+                    if (!await InitialSetup.PrepareAsync(control, resolved!,
+                        () => Confirm(form.Title, T("SetupConfirmClose"), T("SetupCloseApply")),
+                        () => Confirm(form.Title, T("SetupExitManually"), T("SetupRetry")))) return false;
+                }
+                var next = preferences with
+                {
+                    LauncherPath = path,
+                    CloseToTray = close.IsChecked == true,
+                    FavoritesFirst = favorites.IsChecked == true
+                };
+                var changes = new SetupChanges();
+                await changes.ExecuteAsync(async () =>
+                {
+                    if (mask != 0) settings!.Apply(mask, desired, changes, control);
+                    error = "StartupUnavailable";
+                    if (startupTouched) startup.Set(auto.IsChecked == true, changes);
+                    error = "StorageError";
+                    await preferencesStore.SaveAsync(next);
+                });
+                bool reorder = preferences.FavoritesFirst != next.FavoritesFirst;
+                preferences = next;
+                if (reorder && AddButton.IsEnabled) Refresh(SelectedProfile?.Id);
+                return true;
+            }
+            catch (Exception e) when (SetupError(e))
+            {
+                await Notice(form.Title, T(e is SetupRollbackException ? "SetupRollbackError" : error));
+                return false;
+            }
+            finally { busy = false; }
         }
         view.Reset.Click += Reset;
         view.Pick.Click += Pick;
-        view.Setup.Click += Setup;
-        try
-        {
-            if (await ShowForm(form, view.Panel, 452) != FormResult.Primary) return;
-        }
+        auto.Click += TouchStartup;
+        try { await ShowForm(form, view.Panel, 560, submit: Submit); }
         finally
         {
             view.Reset.Click -= Reset;
             view.Pick.Click -= Pick;
-            view.Setup.Click -= Setup;
+            auto.Click -= TouchStartup;
         }
-        busy = true;
-        await sizeWrite;
-        var next = preferences with
-        {
-            LauncherPath = path,
-            CloseToTray = close.IsChecked == true,
-            FavoritesFirst = favorites.IsChecked == true
-        };
-        try
-        {
-            bool changed = auto.IsEnabled && previous != (auto.IsChecked == true);
-            if (changed) startup.Set(!previous);
-            try { await preferencesStore.SaveAsync(next); }
-            catch
-            {
-                if (changed) startup.Set(previous);
-                throw;
-            }
-            bool reorder = preferences.FavoritesFirst != next.FavoritesFirst;
-            preferences = next;
-            canSaveSize = true;
-            if (reorder && AddButton.IsEnabled) Refresh(SelectedProfile?.Id);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            await SettingsError("StorageError");
-        }
-        finally { busy = false; }
     }
 }

@@ -7,6 +7,8 @@ namespace ExboSwitcher.Infrastructure;
 public sealed class LauncherSettingsService(string executable)
 {
     private readonly string file = SettingsPath(executable);
+    internal DateTime LastWriteUtc => File.GetLastWriteTimeUtc(file);
+    internal string GameExecutable => Path.Combine(Path.GetDirectoryName(file)!, "stalcraft", "stalzone_rust", "stalzoner.exe");
 
     private static string SettingsPath(string path)
     {
@@ -53,14 +55,20 @@ public sealed class LauncherSettingsService(string executable)
         finally { File.Delete(temporary); }
     }
 
-    public void Apply(SetupOption selected, SetupChanges changes, ILauncherControl launcher)
+    public void Apply(SetupOption selected, SetupChanges changes, ILauncherControl launcher) =>
+        Apply(selected, selected, changes, launcher);
+
+    public void Apply(SetupOption mask, SetupOption desired, SetupChanges changes, ILauncherControl launcher)
     {
         var snapshot = Read();
-        var pending = snapshot.State.Changes(selected);
+        if ((mask & ~snapshot.State.Available) != 0) throw new IOException("Launcher settings unavailable.");
+        var pending = mask & (snapshot.State.Configured ^ desired);
         if (pending == 0) return;
         var data = snapshot.Data;
-        if (pending.HasFlag(SetupOption.ExitOnGameStart)) data["exit_new"] = 0;
-        if (pending.HasFlag(SetupOption.DisableTray)) data["tray"] = false;
+        // EXBO modes: 0 = on game start, 1 = on game exit, 2 = never.
+        if (pending.HasFlag(SetupOption.ExitOnGameStart))
+            data["exit_new"] = desired.HasFlag(SetupOption.ExitOnGameStart) ? 0 : 2;
+        if (pending.HasFlag(SetupOption.DisableTray)) data["tray"] = !desired.HasFlag(SetupOption.DisableTray);
         using var stream = new MemoryStream();
         using (var writer = new Utf8JsonWriter(stream, new() { Indented = true })) data.WriteTo(writer);
         var bytes = stream.ToArray();
@@ -71,6 +79,8 @@ public sealed class LauncherSettingsService(string executable)
             if (launcher.Find(executable) != null) throw new IOException("Launcher restarted.");
             Replace(bytes, snapshot.Bytes);
         });
-        if (Inspect().Changes(selected) != 0) throw new IOException("Launcher settings verification failed.");
+        var state = Inspect();
+        if ((state.Available & mask) != mask || ((state.Configured ^ desired) & mask) != 0)
+            throw new IOException("Launcher settings verification failed.");
     }
 }

@@ -52,6 +52,7 @@ internal partial class PreferencesJson : JsonSerializerContext;
 public sealed class PreferencesStore(string directory)
 {
     private readonly string path = Path.Combine(directory, "settings.json");
+    internal DateTime LastWriteUtc => File.GetLastWriteTimeUtc(path);
     // Capture before synthetic profile seeding or any first-run writes.
     private readonly bool existing = HasUserData(directory);
 

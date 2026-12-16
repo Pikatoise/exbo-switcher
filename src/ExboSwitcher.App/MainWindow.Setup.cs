@@ -15,7 +15,7 @@ public sealed partial class MainWindow
         or System.Security.SecurityException or JsonException or InvalidOperationException
         or ArgumentException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException;
 
-    private async Task<SetupOption> ShowInitialSetup(string? selectedPath, bool automatic)
+    private async Task ShowInitialSetup(string? selectedPath)
     {
         var control = (ILauncherControl)launcher;
         string? path = null;
@@ -32,12 +32,7 @@ public sealed partial class MainWindow
         }
         catch (Exception e) when (SetupError(e)) { }
         if (tray?.Available == true) available |= SetupOption.CloseToTray;
-        try
-        {
-            _ = startup.Enabled;
-            available |= SetupOption.Startup;
-        }
-        catch (Exception e) when (SetupError(e)) { }
+        available |= SetupOption.Startup;
 
         var form = FormHost(T("InitialSetup"));
         var panel = new StackPanel { Spacing = 4 };
@@ -63,7 +58,6 @@ public sealed partial class MainWindow
         Group("SetupSwitcher");
         Option(SetupOption.Startup, "Startup");
         Option(SetupOption.CloseToTray, "CloseToTray");
-        if (!available.HasFlag(SetupOption.Startup)) panel.Children.Add(Label("StartupUnavailable"));
         if (!available.HasFlag(SetupOption.CloseToTray)) panel.Children.Add(Label("TrayFailure"));
         Group("SetupLauncher");
         Option(SetupOption.ExitOnGameStart, "SetupExitGame");
@@ -76,7 +70,7 @@ public sealed partial class MainWindow
         void Configure(Button apply, Button cancel)
         {
             apply.Content = T("SetupApply");
-            cancel.Content = T(automatic ? "SetupSkip" : "Cancel");
+            cancel.Content = T("SetupSkip");
             void Update(object? sender, RoutedEventArgs e) => apply.IsEnabled = Selected() != 0;
             foreach (var box in choices.Values)
             {
@@ -86,7 +80,6 @@ public sealed partial class MainWindow
             apply.IsEnabled = Selected() != 0;
         }
 
-        SetupOption applied = 0;
         async Task<bool> Submit()
         {
             var selected = Selected();
@@ -111,7 +104,6 @@ public sealed partial class MainWindow
                     if (next != preferences) await preferencesStore.SaveAsync(next);
                     preferences = next;
                 });
-                applied = selected;
                 return true;
             }
             catch (Exception e) when (SetupError(e))
@@ -126,7 +118,7 @@ public sealed partial class MainWindow
             }
         }
 
-        if (await ShowForm(form, panel, 440, configure: Configure, submit: Submit) != FormResult.Primary && automatic)
+        if (await ShowForm(form, panel, 440, configure: Configure, submit: Submit) != FormResult.Primary)
         {
             busy = true;
             try
@@ -139,6 +131,5 @@ public sealed partial class MainWindow
             catch (Exception e) when (SetupError(e)) { await SettingsError("StorageError"); }
             finally { busy = false; }
         }
-        return applied;
     }
 }

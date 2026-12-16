@@ -63,6 +63,8 @@ function Invoke-Control([string]$id, [string]$value, [switch]$Owned) {
         if ($control -and $control.Current.IsEnabled) {
             if ($value) {
                 $control.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($value)
+            } elseif ($control.Current.ControlType -eq [System.Windows.Automation.ControlType]::CheckBox) {
+                $control.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
             } else {
                 $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
             }
@@ -93,16 +95,17 @@ if ($showSetup) {
             $original = Get-Content "$directory/runtime/settings.json" -Raw
             Invoke-Control LauncherButton
             Invoke-Control SettingsButton
-            Invoke-Control InitialSetupButton -Owned
-            Invoke-Control PrimaryButton
+            Invoke-Control SettingsStartup -Owned
+            Invoke-Control SettingsExitGame -Owned
+            Invoke-Control SettingsDisableTray -Owned
+            Invoke-Control PrimaryButton -Owned
             Invoke-Control CloseButton
             if ((Get-Content "$directory/runtime/settings.json" -Raw) -cne $original) {
                 throw 'Cancelling launcher shutdown changed settings.'
             }
+            Invoke-Control PrimaryButton -Owned
             Invoke-Control PrimaryButton
-            Invoke-Control PrimaryButton
-            Invoke-Control CloseButton -Owned
-            Write-Output 'Setup from tray, skip, manual setup and close consent passed'
+            Write-Output 'Setup from tray, skip, inline settings and close consent passed'
         } else {
             Invoke-Control PrimaryButton -Owned
         }
@@ -301,6 +304,14 @@ Invoke-Control RestartButton
 Invoke-Control CloseButton -Owned
 Write-Output 'Restart cancellation passed'
 Invoke-Control AddButton
+if ($SyntheticDesktop) {
+    $expected = ($resources.root.data | Where-Object name -eq 'ProfileExists').value -f $original.EXBO_LOGIN
+    $message = $main.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::NameProperty, $expected))
+    if (!$message) { throw "Missing duplicate message: $expected" }
+    Write-Output 'Named duplicate notification passed'
+}
 Invoke-Control CloseButton -Owned
 if (!$process.CloseMainWindow()) { throw 'Close request failed' }
 Restore-FromTray
@@ -314,7 +325,7 @@ if ($SyntheticDesktop) {
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
         [System.Windows.Automation.ControlType]::CheckBox)
     $settingsButton = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'InitialSetupButton')
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'SettingsExitGame')
     function Get-FavoritesToggle {
         $dialog = $main.FindAll([System.Windows.Automation.TreeScope]::Children,
             [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
@@ -364,20 +375,17 @@ if ($SyntheticDesktop) {
     }
     Add-Type -AssemblyName System.Windows.Forms
     $settingsWindow = [System.Windows.Automation.AutomationElement]::FromHandle($form)
-    foreach ($attempt in 1..2) {
-        Invoke-Control InitialSetupButton -Owned
-        $nested = [TrayTest]::GetForegroundWindow()
-        if ($nested -eq $form -or $settingsWindow.Current.IsEnabled -or $main.Current.IsEnabled -or
-            [System.Windows.Automation.AutomationElement]::FromHandle($nested).Current.ProcessId -ne $process.Id) {
-            throw 'Nested setup did not take focus and disable its owner.'
-        }
-        [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
-        Start-Sleep -Milliseconds 400
-        if ([TrayTest]::GetForegroundWindow() -ne $form -or !$settingsWindow.Current.IsEnabled -or $main.Current.IsEnabled) {
-            throw 'Escape did not restore focus and input to settings alone.'
-        }
+    foreach ($id in 'SettingsExitGame','SettingsDisableTray') {
+        $item = $settingsWindow.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id))
+        if (!$item -or !$item.Current.IsEnabled) { throw "Missing launcher option $id" }
+        $pattern = $item.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+        $before = $pattern.Current.ToggleState
+        $pattern.Toggle()
+        if ($before -eq $pattern.Current.ToggleState) { throw "Could not toggle $id" }
     }
-    Write-Output 'Repeated nested setup cancellation passed'
+    Write-Output 'Inline launcher settings passed'
     [void][TrayTest]::PostMessageW($form, 0x10, 0, 0)
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {

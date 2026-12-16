@@ -288,7 +288,7 @@ public sealed partial class MainWindow : Window
             var (match, target, card) = service.MatchRegistryCard(settings.Card);
             if (match == RegistryMatch.Duplicate)
             {
-                if (!automatic) await Notice(T("Add"), T("ProfileExists"));
+                if (!automatic) await Notice(T("Add"), string.Format(T("ProfileExists"), target!.Name));
                 return;
             }
             if (automatic && preferences.IsIgnored(settings.Card.Id)) return;

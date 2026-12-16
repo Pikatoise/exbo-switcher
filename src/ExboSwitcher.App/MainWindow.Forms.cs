@@ -68,15 +68,16 @@ public sealed partial class MainWindow
             };
         }
 
-        public void ConfigureLayout(bool compact)
+        public void ConfigureLayout(bool compact, bool splitButtons)
         {
             Body.Padding = compact ? new Thickness(16) : new Thickness(22, 16, 22, 18);
             Caption.Margin = new Thickness(Body.Padding.Left, 0, 56, 0);
             Primary.MinWidth = CloseButton.MinWidth = compact ? 94 : 110;
-            Grid.SetColumn(Primary, compact ? 1 : 0);
-            Grid.SetColumn(CloseButton, compact ? 0 : 1);
+            splitButtons |= compact;
+            Grid.SetColumn(Primary, splitButtons ? 1 : 0);
+            Grid.SetColumn(CloseButton, splitButtons ? 0 : 1);
             Primary.HorizontalAlignment = HorizontalAlignment.Right;
-            CloseButton.HorizontalAlignment = compact ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            CloseButton.HorizontalAlignment = splitButtons ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         }
     }
 
@@ -193,7 +194,7 @@ public sealed partial class MainWindow
 
     private async Task<FormResult> ShowForm(FormWindow form, FrameworkElement fields, int? height, TextBox? name = null,
         Action<Button, Button>? configure = null, Func<Task<bool>>? submit = null, Button? secondary = null,
-        int? compactWidth = null)
+        int? compactWidth = null, bool splitButtons = false)
     {
         var parent = formWindow;
         var ownerWindow = parent ?? this;
@@ -203,7 +204,7 @@ public sealed partial class MainWindow
         var save = form.Primary;
         var cancel = form.CloseButton;
         var layout = form.Body;
-        form.ConfigureLayout(compactWidth.HasValue);
+        form.ConfigureLayout(compactWidth.HasValue, splitButtons);
         layout.IsHitTestVisible = fields.IsHitTestVisible = true;
         save.IsEnabled = cancel.IsEnabled = true;
         save.Visibility = Visibility.Visible;

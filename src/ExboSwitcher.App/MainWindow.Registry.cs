@@ -64,7 +64,7 @@ public sealed partial class MainWindow
             if (canSaveSize && !preferences.InitialSetupCompleted && !setupOffered)
             {
                 setupOffered = true;
-                await ShowInitialSetup(preferences.LauncherPath, automatic: true);
+                await ShowInitialSetup(preferences.LauncherPath);
                 if (!AppWindow.IsVisible || exiting || minimized) return;
             }
             if (pendingManual is { } applied)

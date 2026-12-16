@@ -10,7 +10,7 @@ public sealed class DesktopTests : IDisposable
     public void Dispose() => Directory.Delete(directory, true);
 
     [Fact]
-    public void StartupIsOptInAndNeverReplacesAnotherInstallation()
+    public async Task StartupRepairsMovedInstallationsAndRestoresDamagedEntriesOnFailure()
     {
         var branch = @"Software\ExboSwitcher.Tests." + Guid.NewGuid();
         try
@@ -19,7 +19,7 @@ public sealed class DesktopTests : IDisposable
             File.WriteAllBytes(path, []);
             var startup = new StartupRegistration(path, branch);
             Assert.False(startup.Enabled);
-            startup.Set(true);
+            startup.Set(true, new());
             Assert.True(startup.Enabled);
             using var key = Registry.CurrentUser.OpenSubKey(branch, writable: true)!;
             Assert.Equal($"\"{path}\" --tray", key.GetValue("ExboSwitcher"));
@@ -27,14 +27,38 @@ public sealed class DesktopTests : IDisposable
             Assert.True(startup.Enabled);
             startup.UpgradeExistingEntry();
             Assert.Equal($"\"{path}\" --tray", key.GetValue("ExboSwitcher"));
-            startup.Set(false);
+            startup.Set(false, new());
             Assert.Null(key.GetValue("ExboSwitcher"));
             key.SetValue("ExboSwitcher", "foreign");
             startup.UpgradeExistingEntry();
-            Assert.Throws<IOException>(() => startup.Set(true));
-            Assert.Equal("foreign", key.GetValue("ExboSwitcher"));
+            Assert.True(startup.Enabled);
+            startup.Set(true, new());
+            Assert.Equal($"\"{path}\" --tray", key.GetValue("ExboSwitcher"));
+            using var approval = Registry.CurrentUser.CreateSubKey(branch + ".Approved");
+            approval.SetValue("ExboSwitcher", new byte[] { 3, 0 });
+            key.SetValue("ExboSwitcher", 123);
+            key.SetValue("Other", "keep");
+            Assert.True(startup.Enabled);
+            var changes = new SetupChanges();
+            await Assert.ThrowsAsync<IOException>(() => changes.ExecuteAsync(() =>
+            {
+                startup.Set(false, changes);
+                Assert.False(startup.Enabled);
+                Assert.Null(approval.GetValue("ExboSwitcher"));
+                throw new IOException();
+            }));
+            Assert.Equal(123, key.GetValue("ExboSwitcher"));
+            Assert.Equal(new byte[] { 3, 0 }, approval.GetValue("ExboSwitcher"));
+            startup.Set(false, new());
+            Assert.False(startup.Enabled);
+            Assert.Null(approval.GetValue("ExboSwitcher"));
+            Assert.Equal("keep", key.GetValue("Other"));
         }
-        finally { Registry.CurrentUser.DeleteSubKey(branch, false); }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKey(branch, false);
+            Registry.CurrentUser.DeleteSubKey(branch + ".Approved", false);
+        }
     }
 
     [Fact]

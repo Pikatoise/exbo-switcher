@@ -143,6 +143,12 @@ public static class DemoDrop {
     if ($main.FindAll([TreeScope]::Descendants, [Condition]::TrueCondition) |
         Where-Object { $_.Current.Name -like '*ignored.txt*' }) { throw 'Unexpected unsupported file.' }
     Invoke-Button CloseButton
+    foreach ($id in 'Search','AddButton','SwitchButton') {
+        $boundsItem = (Wait-Element $id).Current.BoundingRectangle
+        [DemoDrop]::Send($app.Id, ($boundsItem.Left + $boundsItem.Width / 2), ($boundsItem.Top + $boundsItem.Height / 2), @("$folder\DemoTester.reg"))
+        $null = Get-Field ImportName DemoTester
+        Invoke-Button CloseButton
+    }
     $resize = $main.GetCurrentPattern([TransformPattern]::Pattern)
     $resize.Resize(1,1)
     Start-Sleep -Milliseconds 500
@@ -198,6 +204,9 @@ try {
     if ($DragDrop) { Test-FileDrop }
     Open-Import 'DemoTester.reg'
     $null = Get-Field ImportName DemoTester
+    $cancel = (Wait-Element CloseButton).Current.BoundingRectangle
+    $create = (Wait-Element PrimaryButton).Current.BoundingRectangle
+    if ($cancel.Right + 50 -gt $create.Left) { throw 'Import buttons are not separated.' }
     Invoke-Button CloseButton
     Open-Import 'DemoTester.reg'
     (Get-Field ImportName DemoTester).SetValue('Imported')

@@ -35,6 +35,21 @@ public sealed class LauncherSettingsTests : IDisposable, ILauncherControl
     public Task<bool> OpenExactAsync(string path) => throw new NotSupportedException();
 
     [Fact]
+    public void ClearingOptionsPreservesUntouchedExitMode()
+    {
+        File.WriteAllText(file, """{"exit_new":1,"tray":false}""");
+        service.Apply(SetupOption.DisableTray, SetupOption.None, new(), this);
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        Assert.Equal(1, doc.RootElement.GetProperty("exit_new").GetInt32());
+        Assert.True(doc.RootElement.GetProperty("tray").GetBoolean());
+        service.Apply(SetupOption.Launcher, new(), this);
+        service.Apply(SetupOption.Launcher, SetupOption.None, new(), this);
+        Assert.Equal(SetupOption.None, service.Inspect().Configured);
+        using var after = JsonDocument.Parse(File.ReadAllText(file));
+        Assert.Equal(2, after.RootElement.GetProperty("exit_new").GetInt32());
+    }
+
+    [Fact]
     public void SelectiveChangesPreserveOtherFieldsAndBackup()
     {
         File.WriteAllText(file + ".old", "untouched");

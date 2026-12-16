@@ -5,10 +5,10 @@
 <p align="center">Переключайте профили EXBO Launcher прямо из трея Windows.</p>
 
 <p align="center">
-  <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.0/ExboSwitcher_v1.0.0.zip"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-v1.0.0-0969DA?style=for-the-badge" alt="Скачать ExboSwitcher_v1.0.0.zip"></a>
+  <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.1/ExboSwitcher_v1.0.1.zip"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-v1.0.1-0969DA?style=for-the-badge" alt="Скачать ExboSwitcher_v1.0.1.zip"></a>
 </p>
 
-<p align="center">Отчёты VirusTotal · <a href="https://www.virustotal.com/gui/file/3943a06b1b4007f5b64e68bdf2f23e9d94177dc74b5d0adf97fe669e699a87ec">ZIP</a> · <a href="https://www.virustotal.com/gui/file/104291d66deb2b18677dd27207ad416a5a377e8282ff2b7bd858422cd97b4b45">EXE</a></p>
+<p align="center"><a href="https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.0.1">Изменения и контрольные суммы SHA-256</a></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64">
@@ -86,7 +86,7 @@ Switcher хранит данные в `%LOCALAPPDATA%\ExboSwitcher`. Windows DPA
 
 <p align="center"><img src="docs/assets/screenshots/settings.png" width="449" alt="Автозапуск в Windows и путь к лаунчеру"></p>
 
-<p align="center"><em>В настройках можно указать путь к лаунчеру и открыть страницу проекта на GitHub.</em></p>
+<p align="center"><em>Под выбором пути к лаунчеру можно настроить выход из EXBO при запуске игры и сворачивание в трей при закрытии.</em></p>
 
 </details>
 
@@ -97,7 +97,7 @@ Switcher хранит данные в `%LOCALAPPDATA%\ExboSwitcher`. Windows DPA
 <details>
 <summary>Установить Switcher и сохранить первый профиль</summary>
 
-1. Скачайте `ExboSwitcher_v1.0.0.zip` кнопкой вверху страницы. Распакуйте все шесть файлов в одну папку и запустите `ExboSwitcher.exe`.
+1. Скачайте `ExboSwitcher_v1.0.1.zip` кнопкой вверху страницы. Распакуйте все шесть файлов в одну папку и запустите `ExboSwitcher.exe`.
 2. Если приложение предложит установить Windows App Runtime 2 (x64), согласитесь на установку. Для загрузки нужен интернет.
 3. Проверьте параметры автозапуска и работы в трее. Примените их или пропустите настройку. Если Switcher не нашёл лаунчер, нажмите на шестерёнку и выберите `ExboLauncher.exe`.
 4. Войдите в аккаунт через EXBO Launcher. Вернитесь в Switcher и подтвердите сохранение профиля или нажмите **Добавить профиль**.

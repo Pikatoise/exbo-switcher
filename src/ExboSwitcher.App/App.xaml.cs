@@ -43,6 +43,9 @@ public partial class App : Application
 #else
         var launcher = new Infrastructure.LauncherService();
         var startup = new Infrastructure.StartupRegistration(Environment.ProcessPath!);
+        var stopMonitor = new CancellationTokenSource();
+        var monitor = new Infrastructure.GameExitMonitor(launcher, preferences);
+        _ = Task.Run(() => monitor.RunAsync(stopMonitor.Token));
 #endif
         var journal = new Infrastructure.RestartJournal(directory, protector);
         var accounts = new Core.AccountService(store, TimeProvider.System);
@@ -76,6 +79,9 @@ public partial class App : Application
                 preferences, launcher, new Infrastructure.RegFileImporter(), new Infrastructure.RegFileExporter(),
                 new Core.LauncherRestart(launcher, journal), journal, startup);
             window.Closed += (_, _) => gate.Dispose();
+#if !SYNTHETIC_DESKTOP
+            window.Closed += (_, _) => stopMonitor.Cancel();
+#endif
 #if SYNTHETIC_DESKTOP
             window.Title = "EXBO Switcher · Демо";
 #endif

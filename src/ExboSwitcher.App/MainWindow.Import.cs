@@ -1,3 +1,5 @@
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Storage;
 using ExboSwitcher.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -13,12 +15,57 @@ public sealed partial class MainWindow
 
     private void EnableFileDrop()
     {
-        var target = new FileDropTarget(
-            path => ImportExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase) && !Directory.Exists(path),
-            () => CanImport,
-            active => DropHighlight.Visibility = active ? Visibility.Visible : Visibility.Collapsed,
-            paths => DispatcherQueue.TryEnqueue(async () => await ImportAsync(paths)));
+        static bool Supported(string path) =>
+            ImportExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase) && !Directory.Exists(path);
+        void Highlight(bool active) => DropHighlight.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        void Receive(string[] paths) => DispatcherQueue.TryEnqueue(async () => await ImportAsync(paths));
+
+        var target = new FileDropTarget(Supported, () => CanImport, Highlight, Receive);
         target.Attach(this);
+
+        // WinUI owns the client area, while OLE handles the outer window.
+        Task<string[]>? pending = null;
+        FrameBorder.AllowDrop = true;
+        FrameBorder.AddHandler(UIElement.DragEnterEvent, new DragEventHandler((_, args) => DragFiles(args, false)), true);
+        FrameBorder.AddHandler(UIElement.DragOverEvent, new DragEventHandler((_, args) => DragFiles(args, false)), true);
+        FrameBorder.AddHandler(UIElement.DropEvent, new DragEventHandler((_, args) => DragFiles(args, true)), true);
+        FrameBorder.AddHandler(UIElement.DragLeaveEvent, new DragEventHandler((_, _) =>
+        {
+            pending = null;
+            Highlight(false);
+        }), true);
+
+        static async Task<string[]> Paths(DataPackageView data)
+        {
+            var items = await data.GetStorageItemsAsync();
+            return items.OfType<StorageFile>().Select(item => item.Path).Where(Supported).ToArray();
+        }
+        async void DragFiles(DragEventArgs args, bool drop)
+        {
+            args.Handled = true;
+            args.AcceptedOperation = DataPackageOperation.None;
+            var deferral = args.GetDeferral();
+            try
+            {
+                if (!CanImport || !args.DataView.Contains(StandardDataFormats.StorageItems)) return;
+                var request = pending ??= Paths(args.DataView);
+                var paths = await request;
+                if (pending != request || !CanImport || paths.Length == 0) return;
+                args.AcceptedOperation = DataPackageOperation.Copy;
+                if (drop) Receive(paths);
+                else Highlight(true);
+            }
+            catch (Exception e) when (SetupError(e)) { Highlight(false); }
+            finally
+            {
+                if (drop)
+                {
+                    pending = null;
+                    Highlight(false);
+                }
+                deferral.Complete();
+            }
+        }
     }
 
     private async Task<string[]> PickImportPaths()
@@ -73,7 +120,6 @@ public sealed partial class MainWindow
     {
         var list = new StackPanel { Spacing = 10 };
         var panel = new StackPanel { Spacing = 10 };
-        panel.Children.Add(new TextBlock { Text = T("ImportInfo"), TextWrapping = TextWrapping.Wrap });
         panel.Children.Add(list);
         var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
         panel.Children.Add(summary);
@@ -130,7 +176,7 @@ public sealed partial class MainWindow
             name.TextChanged += (_, _) => Validate();
             path.TextChanged += (_, _) => Validate();
         }
-        var result = await ShowForm(FormHost(T("Import")), panel, 540, configure: (primary, _) =>
+        var result = await ShowForm(FormHost(T("Import")), panel, 540, splitButtons: true, configure: (primary, _) =>
         {
             create = primary;
             primary.Content = T("CreateCards");

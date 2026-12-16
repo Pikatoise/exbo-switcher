@@ -10,6 +10,9 @@
 
 <p align="center"><a href="https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.0.1">Изменения и контрольные суммы SHA-256</a></p>
 
+<!-- virustotal:start -->
+<!-- virustotal:end -->
+
 <p align="center">
   <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/.NET-11-512BD4?style=flat-square" alt=".NET 11">

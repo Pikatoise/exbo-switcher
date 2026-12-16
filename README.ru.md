@@ -11,6 +11,7 @@
 <p align="center"><a href="https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.0.1">Изменения и контрольные суммы SHA-256</a></p>
 
 <!-- virustotal:start -->
+<p align="center">🛡️ VirusTotal · <a href="https://www.virustotal.com/gui/file/10b9c7a37433b9bb066804c0486d8aabbeb5e92eede983d67a705cdb9820a296">ZIP (0/67)</a> · <a href="https://www.virustotal.com/gui/file/40066846a22b91c7f2c63929de05d471950d65b1bd129095c4efd7ad50d934af">EXE (0/69)</a></p>
 <!-- virustotal:end -->
 
 <p align="center">

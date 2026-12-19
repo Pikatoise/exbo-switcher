@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://pikatoise.github.io/exbo-switcher/sitemap.xml

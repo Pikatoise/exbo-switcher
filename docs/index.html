@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EXBO Switcher — менеджер аккаунтов STALZONE для Windows</title>
+  <meta name="description" content="Бесплатный менеджер аккаунтов STALZONE (ранее STALCRAFT: X) для EXBO Launcher. Сохраняйте профили на компьютере и переключайтесь между ними из трея Windows.">
+  <link rel="canonical" href="https://pikatoise.github.io/exbo-switcher/">
+  <link rel="alternate" hreflang="ru" href="https://pikatoise.github.io/exbo-switcher/">
+  <link rel="alternate" hreflang="en" href="https://pikatoise.github.io/exbo-switcher/en/">
+  <link rel="alternate" hreflang="x-default" href="https://pikatoise.github.io/exbo-switcher/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="EXBO Switcher — менеджер аккаунтов STALZONE для Windows">
+  <meta property="og:description" content="Бесплатный менеджер аккаунтов STALZONE (ранее STALCRAFT: X) для EXBO Launcher. Сохраняйте профили на компьютере и переключайтесь между ними из трея Windows.">
+  <meta property="og:url" content="https://pikatoise.github.io/exbo-switcher/">
+  <meta property="og:image" content="https://pikatoise.github.io/exbo-switcher/assets/screenshots/profiles.png">
+  <meta property="og:locale" content="ru_RU">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="site.css">
+  <script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "EXBO Switcher",
+  "url": "https://pikatoise.github.io/exbo-switcher/",
+  "description": "Бесплатный менеджер аккаунтов STALZONE (ранее STALCRAFT: X) для EXBO Launcher. Сохраняйте профили на компьютере и переключайтесь между ними из трея Windows.",
+  "operatingSystem": "Windows 10 x64, Windows 11 x64",
+  "applicationCategory": "UtilitiesApplication",
+  "inLanguage": "ru",
+  "softwareVersion": "1.0.1",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "screenshot": "https://pikatoise.github.io/exbo-switcher/assets/screenshots/profiles.png",
+  "downloadUrl": "https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.1/ExboSwitcher_v1.0.1.zip",
+  "license": "https://github.com/Pikatoise/exbo-switcher/blob/main/LICENSE"
+}</script>
+</head>
+<body>
+<header>
+  <a class="brand" href="#top"><img src="mark.svg" width="36" height="24" alt="">EXBO Switcher</a>
+  <nav>
+    <a href="#start">Как начать</a>
+    <a href="#privacy">Данные</a>
+    <a href="#faq">FAQ</a>
+    <a href="#versions">Версии</a>
+  </nav>
+  <a class="lang" href="en/" lang="en">English</a>
+  <a href="https://github.com/Pikatoise/exbo-switcher">GitHub ↗</a>
+</header>
+<main id="top">
+  <div class="hero">
+    <div>
+      <div class="meta">Windows 10 / 11 · x64 · v1.0.1</div>
+      <h1>Смена аккаунтов в STALZONE</h1>
+      <p>Сохраните профили EXBO Launcher в EXBO Switcher. Переключайтесь между ними двойным щелчком или прямо из трея Windows.</p>
+      <div class="actions">
+        <a class="download" href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.1/ExboSwitcher_v1.0.1.zip"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Скачать для Windows</a>
+        <a href="#start">Как начать ↓</a>
+      </div>
+    </div>
+    <div class="gallery">
+      <input type="radio" id="profiles" name="view" checked>
+      <label for="profiles">Профили</label>
+      <a class="shot" href="assets/screenshots/profiles.png"><picture><source media="(max-width: 560px)" srcset="assets/screenshots/compact.png"><img src="assets/screenshots/profiles.png" alt="Список профилей · EXBO Switcher"></picture></a>
+      <input type="radio" id="tray" name="view" >
+      <label for="tray">Трей</label>
+      <a class="shot" href="assets/screenshots/tray.png"><picture><img src="assets/screenshots/tray.png" alt="Избранное в трее · EXBO Switcher"></picture></a>
+      <input type="radio" id="editor" name="view" >
+      <label for="editor">Заметки</label>
+      <a class="shot" href="assets/screenshots/editor.png"><picture><img src="assets/screenshots/editor.png" alt="Редактор профиля · EXBO Switcher"></picture></a>
+      <input type="radio" id="import" name="view" >
+      <label for="import">Импорт</label>
+      <a class="shot" href="assets/screenshots/import.png"><picture><img src="assets/screenshots/import.png" alt="Предпросмотр импорта · EXBO Switcher"></picture></a>
+    </div>
+  </div>
+  <section id="start">
+    <h2>Как начать</h2>
+    <div>
+      <p>Понадобятся EXBO Launcher и 64-разрядная Windows 10 (сборка 19041 или новее) или Windows 11. Интерфейс программы на русском языке.</p>
+      <ol>
+        <li>Распакуйте все шесть файлов архива в одну папку. Запустите <code>ExboSwitcher.exe</code>. Если появится запрос, установите Windows App Runtime 2 (x64).</li>
+        <li>Войдите в EXBO Launcher. Вернитесь в Switcher и нажмите «Добавить профиль». Повторите для остальных аккаунтов.</li>
+        <li>Дважды щёлкните по профилю для входа. Чтобы он появился в трее, нажмите на звезду в его карточке.</li>
+      </ol>
+    </div>
+  </section>
+  <section id="privacy">
+    <h2>Хранение данных</h2>
+    <div>
+      <p>Профили остаются на вашем компьютере. Switcher защищает их через Windows DPAPI в рамках вашей учётной записи и не собирает телеметрию.</p>
+      <p>Храните файлы .exrg и .reg в тайне. В них могут быть данные сеанса, которые дают доступ к аккаунту.</p>
+    </div>
+  </section>
+  <section id="faq">
+    <h2>Частые вопросы</h2>
+    <div>
+      <details>
+        <summary>Как быстро переключаться между аккаунтами STALZONE?</summary>
+        <p>Дважды щёлкните по сохранённому профилю в EXBO Switcher. Если добавите профиль в избранное, его можно будет выбрать прямо в меню значка Switcher в трее Windows.</p>
+      </details>
+      <details>
+        <summary>Можно ли сохранить несколько аккаунтов EXBO?</summary>
+        <p>Да. Войдите в первый аккаунт через EXBO Launcher и нажмите <b>Добавить профиль</b> в Switcher. Повторите эти действия для каждого своего аккаунта. Дайте профилям разные имена, чтобы их было легко различать.</p>
+      </details>
+      <details>
+        <summary>Нужно ли каждый раз вводить пароль?</summary>
+        <p>Пока лаунчер принимает сохранённый сеанс, повторно вводить пароль не нужно. Если лаунчер снова запросит вход, войдите в тот же аккаунт через EXBO Launcher, вернитесь в Switcher и подтвердите обновление профиля.</p>
+      </details>
+      <details>
+        <summary>Можно ли переключать аккаунты Steam?</summary>
+        <p>Нет. Switcher работает с профилями EXBO Launcher. Для него нужен установленный <code>ExboLauncher.exe</code>. Переключение учётных записей Steam не поддерживается.</p>
+      </details>
+      <details>
+        <summary>Где хранятся профили?</summary>
+        <p>На вашем компьютере в <code>%LOCALAPPDATA%\ExboSwitcher</code>. Windows защищает сохранённые профили с помощью DPAPI для текущей учётной записи. Экспортированные файлы <code>.exrg</code> можно импортировать на другом компьютере без пароля, поэтому никому их не передавайте.</p>
+      </details>
+      <details>
+        <summary>Получает ли разработчик данные моих аккаунтов?</summary>
+        <p>Нет. Switcher не отправляет разработчику данные аккаунтов или сеансов и не собирает телеметрию. Авторизация проходит в самом EXBO Launcher.</p>
+      </details>
+      <details>
+        <summary>Это официальная программа EXBO?</summary>
+        <p>Нет. EXBO Switcher — независимый проект с открытым исходным кодом. Используйте его только со своими аккаунтами и соблюдайте правила игры.</p>
+      </details>
+      <details>
+        <summary>Как проверить скачанный ZIP-архив?</summary>
+        <p>Откройте PowerShell в папке с архивом и выполните команду ниже, подставив имя своего файла. Сравните значение <code>Hash</code> с SHA-256 для ZIP-архива на <a href="https://github.com/Pikatoise/exbo-switcher/releases">странице соответствующего релиза</a>. Если значения отличаются, не запускайте программу.</p><pre>Get-FileHash -Algorithm SHA256 -LiteralPath .\ExboSwitcher_v1.0.1.zip</pre>
+      </details>
+    </div>
+  </section>
+  <section id="versions">
+    <h2>Версии</h2>
+    <div>
+      <a href="https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.0.1">v1.0.1 · Изменения и SHA-256 ↗</a>
+      <p>VirusTotal · <a href="https://www.virustotal.com/gui/file/10b9c7a37433b9bb066804c0486d8aabbeb5e92eede983d67a705cdb9820a296">ZIP ↗</a> · <a href="https://www.virustotal.com/gui/file/40066846a22b91c7f2c63929de05d471950d65b1bd129095c4efd7ad50d934af">EXE ↗</a></p>
+      <a href="https://github.com/Pikatoise/exbo-switcher/releases">История версий ↗</a>
+    </div>
+  </section>
+</main>
+<footer>EXBO Switcher — независимый проект для STALZONE (ранее STALCRAFT: X). Проект не связан с EXBO.
+  <a href="https://github.com/Pikatoise/exbo-switcher/blob/main/LICENSE">MIT · Pikatoise</a>
+</footer>
+</body>
+</html>

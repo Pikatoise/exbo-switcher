@@ -16,8 +16,8 @@
   <meta property="og:image" content="https://pikatoise.github.io/exbo-switcher/assets/screenshots/profiles.png">
   <meta property="og:locale" content="ru_RU">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="site.css?v=3">
-  <script defer src="motion.js"></script>
+  <link rel="stylesheet" href="site.css?v=4">
+  <script defer src="navigation.js"></script>
   <script type="application/ld+json">{
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
@@ -47,7 +47,6 @@
     <a href="#faq">FAQ</a>
     <a href="#versions">Версии</a>
   </nav>
-  <button id="motion" type="button" role="switch" hidden>Анимации</button>
   <a class="lang" href="en/" lang="en">English</a>
   <a href="https://github.com/Pikatoise/exbo-switcher">GitHub ↗</a>
 </header>
@@ -65,16 +64,16 @@
     <div class="gallery">
       <input type="radio" id="profiles" name="view" checked>
       <label for="profiles">Профили</label>
-      <a class="shot" href="assets/screenshots/profiles.png"><picture><source media="(max-width: 560px)" srcset="assets/screenshots/compact.png"><img src="assets/screenshots/profiles.png" alt="Список профилей · EXBO Switcher"></picture></a>
+      <picture class="shot"><source media="(max-width: 560px)" srcset="assets/screenshots/compact.png"><img src="assets/screenshots/profiles.png" alt="Список профилей · EXBO Switcher"></picture>
       <input type="radio" id="tray" name="view" >
       <label for="tray">Трей</label>
-      <a class="shot" href="assets/screenshots/tray.png"><picture><img src="assets/screenshots/tray.png" alt="Избранное в трее · EXBO Switcher"></picture></a>
+      <picture class="shot"><img src="assets/screenshots/tray.png" alt="Избранное в трее · EXBO Switcher"></picture>
       <input type="radio" id="editor" name="view" >
       <label for="editor">Заметки</label>
-      <a class="shot" href="assets/screenshots/editor.png"><picture><img src="assets/screenshots/editor.png" alt="Редактор профиля · EXBO Switcher"></picture></a>
+      <picture class="shot"><img src="assets/screenshots/editor.png" alt="Редактор профиля · EXBO Switcher"></picture>
       <input type="radio" id="import" name="view" >
       <label for="import">Импорт</label>
-      <a class="shot" href="assets/screenshots/import.png"><picture><img src="assets/screenshots/import.png" alt="Предпросмотр импорта · EXBO Switcher"></picture></a>
+      <picture class="shot"><img src="assets/screenshots/import.png" alt="Предпросмотр импорта · EXBO Switcher"></picture>
     </div>
   </div>
   <section id="start">

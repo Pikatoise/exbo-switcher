@@ -2,7 +2,7 @@
 
 <h1 align="center"><img src="assets/switcher.png" width="48" alt=""> EXBO Switcher</h1>
 
-<p align="center">Switch between STALCRAFT: X accounts in EXBO Launcher from the Windows system tray.</p>
+<p align="center">Switch between STALZONE accounts in EXBO Launcher from the Windows system tray.</p>
 
 <p align="center">
   <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.1/ExboSwitcher_v1.0.1.zip"><img src="https://img.shields.io/badge/Download-v1.0.1-0969DA?style=for-the-badge" alt="Download ExboSwitcher_v1.0.1.zip"></a>
@@ -27,7 +27,7 @@
 
 ## Overview
 
-**EXBO Switcher** is a free, open-source account manager for people who play STALCRAFT: X through EXBO Launcher on Windows.
+**EXBO Switcher** is a free, open-source account manager for people who play STALZONE (formerly STALCRAFT: X) through EXBO Launcher on Windows.
 
 Sign in to each account through the launcher and save it as a separate profile. To switch accounts, double-click the profile you want. Switcher restores the saved session, installation folder and automatic sign-in setting, then starts or restarts the launcher. If the session has expired, sign in again through EXBO Launcher.
 

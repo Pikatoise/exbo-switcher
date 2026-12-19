@@ -2,7 +2,7 @@
 
 <h1 align="center"><img src="assets/switcher.png" width="48" alt=""> EXBO Switcher</h1>
 
-<p align="center">Переключайтесь между аккаунтами STALCRAFT: X в EXBO Launcher прямо из трея Windows.</p>
+<p align="center">Переключайтесь между аккаунтами STALZONE в EXBO Launcher прямо из трея Windows.</p>
 
 <p align="center">
   <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.1/ExboSwitcher_v1.0.1.zip"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-v1.0.1-0969DA?style=for-the-badge" alt="Скачать ExboSwitcher_v1.0.1.zip"></a>
@@ -27,7 +27,7 @@
 
 ## О проекте
 
-**EXBO Switcher** — бесплатный менеджер аккаунтов с открытым исходным кодом для тех, кто играет в STALCRAFT: X через EXBO Launcher на Windows.
+**EXBO Switcher** — бесплатный менеджер аккаунтов с открытым исходным кодом для тех, кто играет в STALZONE (ранее STALCRAFT: X) через EXBO Launcher на Windows.
 
 Войдите в каждый аккаунт через лаунчер и сохраните его в отдельном профиле. Чтобы сменить аккаунт, дважды щёлкните по нужному профилю. Switcher восстановит сохранённый сеанс, путь установки и настройку автовхода, затем запустит или перезапустит лаунчер. Если сеанс истёк, войдите в аккаунт заново через EXBO Launcher.
 

@@ -20,7 +20,7 @@ header, nav, .brand, .actions, .download, footer {
 header { min-height: 88px; border-bottom: 1px solid var(--line); font-size: 15px }
 .brand { font-size: 20px; font-weight: 600; gap: 12px; color: var(--ink) }
 nav { margin: auto }
-a, label, summary { cursor: pointer; transition: color .16s ease-out, background-color .16s ease-out }
+a, label, summary { cursor: pointer }
 a { text-decoration: none; color: var(--soft) }
 a:hover, label:hover, summary:hover, details[open] summary { color: var(--accent) }
 :focus-visible, input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 4px }
@@ -62,8 +62,15 @@ details { border-bottom: 1px solid var(--line); padding: 16px 0 }
 details:first-child { padding-top: 4px }
 summary { display: flex; justify-content: space-between; gap: 16px; font-size: 18px }
 summary::-webkit-details-marker { display: none }
-summary::after { content: "+"; color: var(--muted) }
-details[open] summary::after { content: "−" }
+summary::after {
+  content: "";
+  flex: 0 0 16px;
+  height: 16px;
+  margin-top: 6px;
+  background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+              linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+}
+details[open] summary::after { transform: rotate(90deg); background-size: 0 2px, 2px 100% }
 details p { margin-top: 12px }
 pre { white-space: pre-wrap; background: #202226; padding: 16px; border-radius: 8px }
 footer { justify-content: space-between; color: var(--muted); font-size: 14px; padding: 32px 0 }
@@ -94,4 +101,45 @@ footer a { white-space: nowrap }
   .gallery { row-gap: 12px }
   label { grid-row: 1 }
   .shot { grid-row: 2 }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    scroll-behavior: smooth;
+    --ease: cubic-bezier(.22, 1, .36, 1);
+  }
+  a, label, summary, .download svg {
+    transition: color .16s var(--ease), background-color .16s var(--ease),
+                border-color .16s var(--ease), transform .16s var(--ease);
+  }
+  .download:hover svg { transform: translateY(2px) }
+  .download:active, label:active { transform: scale(.98) }
+  header a:active, .actions a:not(.download):active, summary:active { transform: translateY(2px) }
+
+  .shot {
+    display: block;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .24s var(--ease), visibility 0s .24s;
+  }
+  input:checked + label + .shot {
+    visibility: visible;
+    pointer-events: auto;
+    opacity: 1;
+    transition-delay: 0s;
+  }
+  summary::after { transition: transform .24s var(--ease), background-size .24s var(--ease) }
+
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) and (transition-behavior: allow-discrete) {
+    details::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition: block-size .32s var(--ease), opacity .24s var(--ease),
+                  content-visibility .32s allow-discrete;
+    }
+    details[open]::details-content { block-size: auto; opacity: 1 }
+  }
 }

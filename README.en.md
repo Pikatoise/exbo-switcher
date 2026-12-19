@@ -1,0 +1,119 @@
+<p align="center"><a href="README.md">Русский</a> | <strong>English</strong></p>
+
+<h1 align="center"><img src="assets/switcher.png" width="48" alt=""> EXBO Switcher</h1>
+
+<p align="center">Switch EXBO Launcher profiles from the Windows system tray.</p>
+
+<p align="center">
+  <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.1/ExboSwitcher_v1.0.1.zip"><img src="https://img.shields.io/badge/Download-v1.0.1-0969DA?style=for-the-badge" alt="Download ExboSwitcher_v1.0.1.zip"></a>
+</p>
+
+<p align="center"><a href="https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.0.1">Release notes and SHA-256 checksums</a></p>
+
+<!-- virustotal:start -->
+<p align="center">🛡️ VirusTotal · <a href="https://www.virustotal.com/gui/file/10b9c7a37433b9bb066804c0486d8aabbeb5e92eede983d67a705cdb9820a296">ZIP (0/67)</a> · <a href="https://www.virustotal.com/gui/file/40066846a22b91c7f2c63929de05d471950d65b1bd129095c4efd7ad50d934af">EXE (0/69)</a></p>
+<!-- virustotal:end -->
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64">
+  <img src="https://img.shields.io/badge/.NET-11-512BD4?style=flat-square" alt=".NET 11">
+  <img src="https://img.shields.io/badge/WinUI-3-0078D4?style=flat-square" alt="WinUI 3">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748B?style=flat-square" alt="MIT license"></a>
+</p>
+
+<p align="center"><a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#getting-started">Getting started</a></p>
+
+<p align="center"><img src="docs/assets/screenshots/profiles.png" width="849" alt="Four demo profiles with RiftWalker selected, showing its note and automatic sign-in option"></p>
+
+## Overview
+
+EXBO Switcher is a Windows app for people who use more than one EXBO Launcher account. Save a profile after signing in, then double-click it to apply its session, installation folder and automatic sign-in setting. Switcher starts or restarts the launcher for you.
+
+**Profile management is entirely local.** Switcher does not send account details, sessions or settings to external servers or collect telemetry. If you agree to install Windows App Runtime, Switcher downloads it from Microsoft. The link in Settings opens GitHub in your browser. EXBO Launcher makes its own network connections.
+
+> **Unofficial project.** EXBO Switcher is not affiliated with EXBO. The developer claims no rights to EXBO’s game, launcher, names or trademarks. All rights to those assets remain with their respective owners.
+>
+> Use Switcher only for personal purposes and only with your own accounts. Follow the game rules and EXBO’s user agreement. Never share your profiles or session data with others.
+
+The interface is in Russian. The screenshots show a demo build with fictional player names and a simulated launcher.
+
+## Features
+
+- **Search by name** and put favorites first. Colors and notes help distinguish similar profiles.
+- **Switch accounts** with a double-click, the Enter key or the tray menu.
+- **Refresh a session** by signing in manually and returning to Switcher with the same account.
+- **Move profiles** with encrypted `.exrg` exports. Select one or more `.exrg` or compatible `.reg` files to preview them before importing. You can also drag files onto the main window to preview them.
+- **Keep Switcher handy** with a compact list view, optional startup at Windows sign-in and close-to-tray behavior.
+
+## Tech stack
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=cs,dotnet&amp;theme=dark">
+  <source media="(prefers-color-scheme: light)" srcset="https://skillicons.dev/icons?i=cs,dotnet&amp;theme=light">
+  <img src="https://skillicons.dev/icons?i=cs,dotnet&amp;theme=light" alt="C#, .NET">
+</picture>
+
+## Technical highlights
+
+### Native AOT and WinUI 3
+
+The x64 executable includes the .NET runtime. WinUI 3 uses the shared Windows App Runtime 2 (x64). If it is missing, Switcher offers to download it from Microsoft and checks its size and SHA-256 before installation.
+
+### Local storage
+
+Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protects the profile catalog for the current Windows user. Exported files are portable and have different access rules.
+
+## Screenshots
+
+<details>
+<summary>Show six screenshots</summary>
+
+<p align="center"><img src="docs/assets/screenshots/compact.png" width="289" alt="Compact window with search, four profiles and launcher controls"></p>
+
+<p align="center"><em>Narrow the window to hide profile details. Double-click a name to switch profiles.</em></p>
+
+<p align="center"><img src="docs/assets/screenshots/tray.png" width="260" alt="Favorite profiles in the system tray"></p>
+
+<p align="center"><em>Choose a favorite without opening the main window.</em></p>
+
+<p align="center"><img src="docs/assets/screenshots/editor.png" width="249" alt="RiftWalker profile editor with a blue color marker and a note"></p>
+
+<p align="center"><em>Give each profile a name, a color and a note.</em></p>
+
+<p align="center"><img src="docs/assets/screenshots/import.png" width="449" alt="Import preview for NightStalker.reg with the profile name and installation folder"></p>
+
+<p align="center"><em>Check the profile name and installation folder before importing.</em></p>
+
+<p align="center"><img src="docs/assets/screenshots/setup.png" width="449" alt="First-run options for Switcher and EXBO Launcher"></p>
+
+<p align="center"><em>Choose which apps stay in the tray and when the launcher exits.</em></p>
+
+<p align="center"><img src="docs/assets/screenshots/settings.png" width="449" alt="Windows startup options and launcher location"></p>
+
+<p align="center"><em>In Settings, choose the launcher path and configure how EXBO Launcher exits when the game starts or its window closes.</em></p>
+
+</details>
+
+## Getting started
+
+**Requirements** — Windows 10 (build 19041 or later) or Windows 11, x64, and EXBO Launcher. You do not need to install .NET separately.
+
+<details>
+<summary>Install Switcher and save your first profile</summary>
+
+1. Download `ExboSwitcher_v1.0.1.zip` using the button above. Extract all six files into one folder and run `ExboSwitcher.exe`.
+2. If prompted, install Windows App Runtime 2 (x64). The download requires an internet connection.
+3. Review the startup and tray options. Apply your choices or skip setup. If Switcher cannot find the launcher, open the gear menu and select `ExboLauncher.exe`.
+4. Sign in to EXBO Launcher. Return to Switcher and accept the prompt to save the profile, or click **Добавить профиль** (Add profile).
+5. Repeat for your other accounts. Select a saved profile and click **Войти** (Sign in) to open the launcher with that profile.
+
+</details>
+
+> **Keep exports private.** Anyone with your `.exrg` file can import it into Switcher without a password and may gain access to your account. EXBO registry exports can also contain session data.
+
+## License
+
+The project source code is available under the [MIT License](LICENSE).
+
+<p align="center"><a href="https://github.com/Pikatoise"><img src="https://avatars.githubusercontent.com/u/89105378?v=4" width="48" alt="Pikatoise"></a></p>
+<p align="center"><strong>Pikatoise</strong> · <a href="https://github.com/Pikatoise">GitHub</a></p>

@@ -157,7 +157,7 @@ def main():
         github(str(current["id"]), body=updated)
 
     if github("latest")["id"] == release["id"]:
-        paths = ["README.md", "README.ru.md"]
+        paths = ["README.md", "README.en.md"]
         for path in paths:
             doc = Path(path)
             text = doc.read_text(encoding="utf-8")

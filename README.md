@@ -1,14 +1,14 @@
-<p align="center"><strong>English</strong> | <a href="README.ru.md">Русский</a></p>
+<p align="center"><strong>Русский</strong> | <a href="README.en.md">English</a></p>
 
 <h1 align="center"><img src="assets/switcher.png" width="48" alt=""> EXBO Switcher</h1>
 
-<p align="center">Switch EXBO Launcher profiles from the Windows system tray.</p>
+<p align="center">Переключайте профили EXBO Launcher прямо из трея Windows.</p>
 
 <p align="center">
-  <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.1/ExboSwitcher_v1.0.1.zip"><img src="https://img.shields.io/badge/Download-v1.0.1-0969DA?style=for-the-badge" alt="Download ExboSwitcher_v1.0.1.zip"></a>
+  <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.1/ExboSwitcher_v1.0.1.zip"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-v1.0.1-0969DA?style=for-the-badge" alt="Скачать ExboSwitcher_v1.0.1.zip"></a>
 </p>
 
-<p align="center"><a href="https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.0.1">Release notes and SHA-256 checksums</a></p>
+<p align="center"><a href="https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.0.1">Изменения и контрольные суммы SHA-256</a></p>
 
 <!-- virustotal:start -->
 <p align="center">🛡️ VirusTotal · <a href="https://www.virustotal.com/gui/file/10b9c7a37433b9bb066804c0486d8aabbeb5e92eede983d67a705cdb9820a296">ZIP (0/67)</a> · <a href="https://www.virustotal.com/gui/file/40066846a22b91c7f2c63929de05d471950d65b1bd129095c4efd7ad50d934af">EXE (0/69)</a></p>
@@ -18,34 +18,34 @@
   <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows x64">
   <img src="https://img.shields.io/badge/.NET-11-512BD4?style=flat-square" alt=".NET 11">
   <img src="https://img.shields.io/badge/WinUI-3-0078D4?style=flat-square" alt="WinUI 3">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748B?style=flat-square" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748B?style=flat-square" alt="Лицензия MIT"></a>
 </p>
 
-<p align="center"><a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#getting-started">Getting started</a></p>
+<p align="center"><a href="#возможности">Возможности</a> · <a href="#скриншоты">Скриншоты</a> · <a href="#быстрый-старт">Быстрый старт</a></p>
 
-<p align="center"><img src="docs/assets/screenshots/profiles.png" width="849" alt="Four demo profiles with RiftWalker selected, showing its note and automatic sign-in option"></p>
+<p align="center"><img src="docs/assets/screenshots/profiles.png" width="849" alt="Четыре демопрофиля и карточка RiftWalker с заметкой и настройкой автовхода"></p>
 
-## Overview
+## О проекте
 
-EXBO Switcher is a Windows app for people who use more than one EXBO Launcher account. Save a profile after signing in, then double-click it to apply its session, installation folder and automatic sign-in setting. Switcher starts or restarts the launcher for you.
+EXBO Switcher помогает работать с несколькими аккаунтами EXBO Launcher в Windows. Войдите в аккаунт и сохраните профиль. В следующий раз дважды щёлкните по нему, и Switcher применит сохранённый сеанс, путь установки и настройку автовхода, а затем запустит или перезапустит лаунчер.
 
-**Profile management is entirely local.** Switcher does not send account details, sessions or settings to external servers or collect telemetry. If you agree to install Windows App Runtime, Switcher downloads it from Microsoft. The link in Settings opens GitHub in your browser. EXBO Launcher makes its own network connections.
+**Профили обрабатываются полностью локально.** Switcher не отправляет данные аккаунтов, сеансы или настройки на внешние серверы и не собирает телеметрию. Если вы согласитесь установить Windows App Runtime, Switcher скачает его с сайта Microsoft. Ссылка в настройках открывает GitHub в браузере. Сам EXBO Launcher подключается к сети самостоятельно.
 
-> **Unofficial project.** EXBO Switcher is not affiliated with EXBO. The developer claims no rights to EXBO’s game, launcher, names or trademarks. All rights to those assets remain with their respective owners.
+> **Неофициальный проект.** EXBO Switcher не связан с EXBO. Разработчик не претендует на права на игру, лаунчер, названия или товарные знаки EXBO. Все права на них принадлежат соответствующим правообладателям.
 >
-> Use Switcher only for personal purposes and only with your own accounts. Follow the game rules and EXBO’s user agreement. Never share your profiles or session data with others.
+> Используйте Switcher только в личных целях и только со своими аккаунтами. Соблюдайте правила игры и пользовательское соглашение EXBO. Не передавайте другим людям свои профили и данные сеансов.
 
-The interface is in Russian. The screenshots show a demo build with fictional player names and a simulated launcher.
+Интерфейс приложения на русском языке. Скриншоты сделаны в демоверсии с вымышленными логинами игроков и имитацией запуска лаунчера.
 
-## Features
+## Возможности
 
-- **Search by name** and put favorites first. Colors and notes help distinguish similar profiles.
-- **Switch accounts** with a double-click, the Enter key or the tray menu.
-- **Refresh a session** by signing in manually and returning to Switcher with the same account.
-- **Move profiles** with encrypted `.exrg` exports. Select one or more `.exrg` or compatible `.reg` files to preview them before importing. You can also drag files onto the main window to preview them.
-- **Keep Switcher handy** with a compact list view, optional startup at Windows sign-in and close-to-tray behavior.
+- **Поиск по имени.** Цвета и заметки помогают различать профили, а избранные можно закрепить в начале списка.
+- **Переключение аккаунтов.** Дважды щёлкните по профилю, нажмите Enter или выберите избранный профиль в трее.
+- **Обновление сеанса.** Войдите вручную в тот же аккаунт и вернитесь в Switcher, чтобы обновить сохранённый сеанс.
+- **Перенос профилей.** Экспортируйте профиль в зашифрованный файл `.exrg`. Перед импортом можно проверить один или несколько файлов `.exrg` и совместимых `.reg`. Для предпросмотра достаточно перетащить файлы в главное окно.
+- **Фоновая работа.** Доступны компактный вид списка, автозапуск при входе в Windows и сворачивание в трей при закрытии.
 
-## Tech stack
+## Технологии
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=cs,dotnet&amp;theme=dark">
@@ -53,67 +53,67 @@ The interface is in Russian. The screenshots show a demo build with fictional pl
   <img src="https://skillicons.dev/icons?i=cs,dotnet&amp;theme=light" alt="C#, .NET">
 </picture>
 
-## Technical highlights
+## Технические решения
 
-### Native AOT and WinUI 3
+### Native AOT и WinUI 3
 
-The x64 executable includes the .NET runtime. WinUI 3 uses the shared Windows App Runtime 2 (x64). If it is missing, Switcher offers to download it from Microsoft and checks its size and SHA-256 before installation.
+Среда выполнения .NET входит в исполняемый файл x64. Для WinUI 3 нужен общий компонент Windows App Runtime 2 (x64). Если он отсутствует, Switcher предложит скачать его с сайта Microsoft и проверит размер и SHA-256 перед установкой.
 
-### Local storage
+### Локальное хранение
 
-Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protects the profile catalog for the current Windows user. Exported files are portable and have different access rules.
+Switcher хранит данные в `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI защищает каталог профилей в рамках текущей учётной записи Windows. Экспортированные файлы можно перенести на другой компьютер, поэтому для них действуют другие правила доступа.
 
-## Screenshots
+## Скриншоты
 
 <details>
-<summary>Show six screenshots</summary>
+<summary>Показать шесть скриншотов</summary>
 
-<p align="center"><img src="docs/assets/screenshots/compact.png" width="289" alt="Compact window with search, four profiles and launcher controls"></p>
+<p align="center"><img src="docs/assets/screenshots/compact.png" width="289" alt="Узкое окно с поиском, четырьмя профилями и кнопками управления лаунчером"></p>
 
-<p align="center"><em>Narrow the window to hide profile details. Double-click a name to switch profiles.</em></p>
+<p align="center"><em>Сузьте окно, чтобы скрыть карточку профиля. Для переключения дважды нажмите на имя в списке.</em></p>
 
-<p align="center"><img src="docs/assets/screenshots/tray.png" width="260" alt="Favorite profiles in the system tray"></p>
+<p align="center"><img src="docs/assets/screenshots/tray.png" width="260" alt="Избранные профили в трее"></p>
 
-<p align="center"><em>Choose a favorite without opening the main window.</em></p>
+<p align="center"><em>Выберите избранный профиль прямо в трее.</em></p>
 
-<p align="center"><img src="docs/assets/screenshots/editor.png" width="249" alt="RiftWalker profile editor with a blue color marker and a note"></p>
+<p align="center"><img src="docs/assets/screenshots/editor.png" width="249" alt="Редактор профиля RiftWalker с голубой полоской у выбранного цвета и заметкой"></p>
 
-<p align="center"><em>Give each profile a name, a color and a note.</em></p>
+<p align="center"><em>Задайте имя, цвет и заметку для профиля.</em></p>
 
-<p align="center"><img src="docs/assets/screenshots/import.png" width="449" alt="Import preview for NightStalker.reg with the profile name and installation folder"></p>
+<p align="center"><img src="docs/assets/screenshots/import.png" width="449" alt="Предпросмотр NightStalker.reg с именем профиля и папкой установки"></p>
 
-<p align="center"><em>Check the profile name and installation folder before importing.</em></p>
+<p align="center"><em>Перед импортом проверьте имя профиля и папку установки.</em></p>
 
-<p align="center"><img src="docs/assets/screenshots/setup.png" width="449" alt="First-run options for Switcher and EXBO Launcher"></p>
+<p align="center"><img src="docs/assets/screenshots/setup.png" width="449" alt="Первоначальная настройка Switcher и EXBO Launcher"></p>
 
-<p align="center"><em>Choose which apps stay in the tray and when the launcher exits.</em></p>
+<p align="center"><em>Выберите, какие приложения останутся в трее и когда закроется лаунчер.</em></p>
 
-<p align="center"><img src="docs/assets/screenshots/settings.png" width="449" alt="Windows startup options and launcher location"></p>
+<p align="center"><img src="docs/assets/screenshots/settings.png" width="449" alt="Автозапуск в Windows и путь к лаунчеру"></p>
 
-<p align="center"><em>In Settings, choose the launcher path and configure how EXBO Launcher exits when the game starts or its window closes.</em></p>
+<p align="center"><em>Под выбором пути к лаунчеру можно настроить выход из EXBO при запуске игры и сворачивание в трей при закрытии.</em></p>
 
 </details>
 
-## Getting started
+## Быстрый старт
 
-**Requirements** — Windows 10 (build 19041 or later) or Windows 11, x64, and EXBO Launcher. You do not need to install .NET separately.
+**Требования** — Windows 10 (сборка 19041 или новее) или Windows 11, архитектура x64 и установленный EXBO Launcher. Отдельно устанавливать .NET не нужно.
 
 <details>
-<summary>Install Switcher and save your first profile</summary>
+<summary>Установить Switcher и сохранить первый профиль</summary>
 
-1. Download `ExboSwitcher_v1.0.1.zip` using the button above. Extract all six files into one folder and run `ExboSwitcher.exe`.
-2. If prompted, install Windows App Runtime 2 (x64). The download requires an internet connection.
-3. Review the startup and tray options. Apply your choices or skip setup. If Switcher cannot find the launcher, open the gear menu and select `ExboLauncher.exe`.
-4. Sign in to EXBO Launcher. Return to Switcher and accept the prompt to save the profile, or click **Добавить профиль** (Add profile).
-5. Repeat for your other accounts. Select a saved profile and click **Войти** (Sign in) to open the launcher with that profile.
+1. Скачайте `ExboSwitcher_v1.0.1.zip` кнопкой вверху страницы. Распакуйте все шесть файлов в одну папку и запустите `ExboSwitcher.exe`.
+2. Если приложение предложит установить Windows App Runtime 2 (x64), согласитесь на установку. Для загрузки нужен интернет.
+3. Проверьте параметры автозапуска и работы в трее. Примените их или пропустите настройку. Если Switcher не нашёл лаунчер, нажмите на шестерёнку и выберите `ExboLauncher.exe`.
+4. Войдите в аккаунт через EXBO Launcher. Вернитесь в Switcher и подтвердите сохранение профиля или нажмите **Добавить профиль**.
+5. Повторите эти шаги для остальных аккаунтов. Выберите сохранённый профиль и нажмите **Войти**, чтобы открыть лаунчер с этим профилем.
 
 </details>
 
-> **Keep exports private.** Anyone with your `.exrg` file can import it into Switcher without a password and may gain access to your account. EXBO registry exports can also contain session data.
+> **Храните экспортированные файлы в тайне.** Любой, у кого есть ваш файл `.exrg`, может импортировать его в Switcher без пароля и получить доступ к аккаунту. Экспорт реестра EXBO тоже может содержать данные сеанса.
 
-## License
+## Лицензия
 
-The project source code is available under the [MIT License](LICENSE).
+Исходный код проекта распространяется по [лицензии MIT](LICENSE).
 
 <p align="center"><a href="https://github.com/Pikatoise"><img src="https://avatars.githubusercontent.com/u/89105378?v=4" width="48" alt="Pikatoise"></a></p>
 <p align="center"><strong>Pikatoise</strong> · <a href="https://github.com/Pikatoise">GitHub</a></p>

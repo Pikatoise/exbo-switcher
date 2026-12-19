@@ -133,6 +133,30 @@ def update_block(text, line):
     return text[:text.index(START)] + block + text[text.index(END) + len(END):]
 
 
+def update_links(text, tag, reports, *, site):
+    # Only replace references to the version advertised by the download button.
+    download = re.search(r'/releases/download/(v\d+\.\d+\.\d+)/ExboSwitcher_\1\.zip"', text)
+    if not download:
+        raise ValueError("Missing versioned download URL")
+    previous = download[1]
+    text = re.sub(re.escape(previous) + r'(?!\d|\.\d)', tag, text)
+    if not site:
+        if START not in text or END not in text:
+            raise ValueError("Missing VirusTotal markers")
+        return update_block(text, format_reports(reports)[0])
+
+    version = f'"softwareVersion": "{previous[1:]}"'
+    if text.count(version) != 1:
+        raise ValueError("Expected one matching softwareVersion")
+    text = text.replace(version, f'"softwareVersion": "{tag[1:]}"')
+    for label, (digest, _) in zip(("ZIP", "EXE"), reports, strict=True):
+        pattern = rf'(https://www\.virustotal\.com/gui/file/)[a-f0-9]{{64}}(?=">{label}\b)'
+        text, count = re.subn(pattern, lambda match: match[1] + digest, text)
+        if count != 1:
+            raise ValueError(f"Expected one VirusTotal link for {label}")
+    return text
+
+
 def main():
     tag = os.environ["RELEASE_TAG"]
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
@@ -142,7 +166,8 @@ def main():
         print("Skipping prerelease")
         return
     payloads = files(release, tag)
-    line, flagged = format_reports(VirusTotal().scan(payloads))
+    reports = VirusTotal().scan(payloads)
+    line, flagged = format_reports(reports)
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
         print(f"### {tag}\n\n{line}\n\nCounts include malicious and suspicious verdicts.", file=summary)
     if flagged:
@@ -157,19 +182,20 @@ def main():
         github(str(current["id"]), body=updated)
 
     if github("latest")["id"] == release["id"]:
-        paths = ["README.md", "README.en.md"]
+        paths = ["README.md", "README.en.md", "docs/index.html", "docs/en/index.html"]
         for path in paths:
             doc = Path(path)
             text = doc.read_text(encoding="utf-8")
-            if START not in text or END not in text:
-                raise ValueError(f"Missing VirusTotal markers in {path}")
-            doc.write_text(update_block(text, line), encoding="utf-8")
+            doc.write_text(update_links(text, tag, reports, site=doc.suffix == ".html"), encoding="utf-8")
         subprocess.run(["git", "add", "--", *paths], check=True)
         if subprocess.run(["git", "diff", "--cached", "--quiet"]).returncode == 1:
             subprocess.run(["git", "-c", "user.name=github-actions[bot]", "-c",
                             "user.email=41898282+github-actions[bot]@users.noreply.github.com",
-                            "commit", "-m", f"Update VirusTotal reports for {tag}"], check=True)
+                             "commit", "-m", f"Update downloads and VirusTotal reports for {tag}"], check=True)
             subprocess.run(["git", "push", "origin", "HEAD:main"], check=True)
+        # Token pushes do not trigger Pages. Also rebuild on retries after a failed request.
+        subprocess.run(["gh", "api", "--method", "POST",
+                        f"repos/{os.environ['GITHUB_REPOSITORY']}/pages/builds"], check=True)
     if flagged:
         raise SystemExit("VirusTotal reported detections. See the published reports.")
 

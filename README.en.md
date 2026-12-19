@@ -115,41 +115,65 @@ Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protect
 
 ## FAQ
 
-### How do I switch between STALZONE accounts quickly?
+<details>
+<summary><strong>How do I switch between STALZONE accounts quickly?</strong></summary>
 
 Double-click a saved profile in EXBO Switcher. Add frequently used profiles to your favorites to select them directly from the Switcher menu in the Windows system tray.
 
-### Can I save multiple EXBO accounts?
+</details>
+
+<details>
+<summary><strong>Can I save multiple EXBO accounts?</strong></summary>
 
 Yes. Sign in to your first account through EXBO Launcher and click **Добавить профиль** (Add profile) in Switcher. Repeat for each of your accounts. Give each profile a distinct name so you can tell them apart.
 
-### Do I need to enter my password every time?
+</details>
+
+<details>
+<summary><strong>Do I need to enter my password every time?</strong></summary>
 
 You can reuse a saved session as long as the launcher accepts it. If EXBO Launcher prompts you to sign in again, sign in to the same account there, return to Switcher and confirm the profile update.
 
-### Can I switch Steam accounts?
+</details>
+
+<details>
+<summary><strong>Can I switch Steam accounts?</strong></summary>
 
 No. Switcher manages EXBO Launcher profiles and requires `ExboLauncher.exe`. It does not switch Steam accounts.
 
-### Where are my profiles stored?
+</details>
+
+<details>
+<summary><strong>Where are my profiles stored?</strong></summary>
 
 Switcher stores profiles on your PC in `%LOCALAPPDATA%\ExboSwitcher`. Windows protects them with DPAPI for your current Windows account. Keep exported `.exrg` files private because anyone can import them on another computer without a password.
 
-### Does the developer receive my account data?
+</details>
+
+<details>
+<summary><strong>Does the developer receive my account data?</strong></summary>
 
 No. Switcher does not send account or session data to the developer or collect telemetry. You sign in through EXBO Launcher itself.
 
-### Is this an official EXBO app?
+</details>
+
+<details>
+<summary><strong>Is this an official EXBO app?</strong></summary>
 
 No. EXBO Switcher is an independent open-source project. Use it only with your own accounts and follow the game rules.
 
-### How do I verify the downloaded ZIP file?
+</details>
+
+<details>
+<summary><strong>How do I verify the downloaded ZIP file?</strong></summary>
 
 Open PowerShell in the download folder and run the command below using your file name. Compare the `Hash` value with the SHA-256 checksum for the ZIP file on the [matching release page](https://github.com/Pikatoise/exbo-switcher/releases). If they differ, do not run the app.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath .\ExboSwitcher_v1.0.1.zip
 ```
+
+</details>
 
 ## License
 

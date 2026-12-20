@@ -8,8 +8,6 @@
   <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.1/ExboSwitcher_v1.0.1.zip"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-v1.0.1-0969DA?style=for-the-badge" alt="Скачать ExboSwitcher_v1.0.1.zip"></a>
 </p>
 
-<p align="center"><a href="https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.0.1">Изменения и контрольные суммы SHA-256</a></p>
-
 <!-- virustotal:start -->
 <p align="center">🛡️ VirusTotal · <a href="https://www.virustotal.com/gui/file/10b9c7a37433b9bb066804c0486d8aabbeb5e92eede983d67a705cdb9820a296">ZIP (0/67)</a> · <a href="https://www.virustotal.com/gui/file/40066846a22b91c7f2c63929de05d471950d65b1bd129095c4efd7ad50d934af">EXE (0/69)</a></p>
 <!-- virustotal:end -->
@@ -36,8 +34,6 @@
 > **Неофициальный проект.** EXBO Switcher не связан с EXBO. Разработчик не претендует на права на игру, лаунчер, названия или товарные знаки EXBO. Все права на них принадлежат соответствующим правообладателям.
 >
 > Используйте Switcher только в личных целях и только со своими аккаунтами. Соблюдайте правила игры и пользовательское соглашение EXBO. Не передавайте другим людям свои профили и данные сеансов.
-
-Интерфейс приложения на русском языке. Скриншоты сделаны в демоверсии с вымышленными логинами игроков и имитацией запуска лаунчера.
 
 ## Возможности
 

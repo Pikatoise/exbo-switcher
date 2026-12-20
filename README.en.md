@@ -8,8 +8,6 @@
   <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.1/ExboSwitcher_v1.0.1.zip"><img src="https://img.shields.io/badge/Download-v1.0.1-0969DA?style=for-the-badge" alt="Download ExboSwitcher_v1.0.1.zip"></a>
 </p>
 
-<p align="center"><a href="https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.0.1">Release notes and SHA-256 checksums</a></p>
-
 <!-- virustotal:start -->
 <p align="center">🛡️ VirusTotal · <a href="https://www.virustotal.com/gui/file/10b9c7a37433b9bb066804c0486d8aabbeb5e92eede983d67a705cdb9820a296">ZIP (0/67)</a> · <a href="https://www.virustotal.com/gui/file/40066846a22b91c7f2c63929de05d471950d65b1bd129095c4efd7ad50d934af">EXE (0/69)</a></p>
 <!-- virustotal:end -->
@@ -36,8 +34,6 @@ Sign in to each account through the launcher and save it as a separate profile. 
 > **Unofficial project.** EXBO Switcher is not affiliated with EXBO. The developer claims no rights to EXBO’s game, launcher, names or trademarks. All rights to those assets remain with their respective owners.
 >
 > Use Switcher only for personal purposes and only with your own accounts. Follow the game rules and EXBO’s user agreement. Never share your profiles or session data with others.
-
-The interface is in Russian. The screenshots show a demo build with fictional player names and a simulated launcher.
 
 ## Features
 

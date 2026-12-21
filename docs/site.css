@@ -58,6 +58,8 @@ input:checked + label { color: var(--ink); border-color: var(--accent); backgrou
   text-wrap: balance;
 }
 input:checked + label + .shot + .caption { visibility: visible }
+.caption a { display: block; margin-top: 4px; color: var(--accent); text-underline-offset: 3px }
+.caption a:hover { text-decoration: underline }
 .memory { margin: 24px 0 16px }
 .memory strong { color: var(--accent) }
 .memory div { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 20px }
@@ -124,6 +126,9 @@ footer a { white-space: nowrap }
   .gallery { row-gap: 12px }
   label { grid-row: 1 }
   .shot { grid-row: 2 }
+}
+@media (max-width: 560px) and (prefers-reduced-motion: no-preference) {
+  .gallery:has(#profiles:checked) .shot { height: auto; aspect-ratio: 1440/936 }
 }
 
 a, label, summary, .download svg {

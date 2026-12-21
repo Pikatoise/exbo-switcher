@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://pikatoise.github.io/exbo-switcher/assets/screenshots/profiles.png">
   <meta property="og:locale" content="ru_RU">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="site.css?v=5">
+  <link rel="stylesheet" href="site.css?v=6">
   <script defer src="navigation.js"></script>
   <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -65,8 +65,14 @@
     <div class="gallery">
       <input type="radio" id="profiles" name="view" checked>
       <label for="profiles">Профили</label>
-      <picture class="shot"><source media="(max-width: 560px)" srcset="assets/screenshots/compact.png"><source media="(prefers-reduced-motion: no-preference)" srcset="assets/readme/trailer.webp"><img src="assets/screenshots/profiles.png" alt="Список профилей · EXBO Switcher"></picture>
-      <p class="caption">Найдите профиль по имени и нажмите Enter, чтобы открыть EXBO Launcher с этим аккаунтом.</p>
+      <picture class="shot">
+        <source media="(prefers-reduced-motion: no-preference)" srcset="assets/readme/trailer.webp">
+        <source media="(max-width: 560px)" srcset="assets/screenshots/compact.png">
+        <img src="assets/screenshots/profiles.png" alt="Профили EXBO Switcher и выбор аккаунта для входа в EXBO Launcher">
+      </picture>
+      <p class="caption">Выберите избранный профиль в трее Windows. EXBO Launcher откроется с этим аккаунтом.
+        <a href="assets/readme/trailer.webp">Открыть демо в полном размере (15 с)</a>
+      </p>
       <input type="radio" id="tray" name="view" >
       <label for="tray">Трей</label>
       <picture class="shot"><img src="assets/readme/tray.webp" alt="Избранное в трее · EXBO Switcher"></picture>

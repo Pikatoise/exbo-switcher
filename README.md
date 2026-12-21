@@ -191,7 +191,7 @@ Switcher хранит данные в `%LOCALAPPDATA%\ExboSwitcher`. Windows DPA
 <details>
 <summary><strong>Как проверить скачанный ZIP-архив?</strong></summary>
 
-Откройте PowerShell в папке с архивом и выполните команду ниже, подставив имя своего файла. Сравните значение `Hash` с SHA-256 для ZIP-архива на [странице соответствующего релиза](https://github.com/Pikatoise/exbo-switcher/releases). Если значения отличаются, не запускайте программу.
+Откройте PowerShell в папке с архивом и выполните команду ниже, подставив имя своего файла. Сравните значение `Hash` с SHA-256 для ZIP-архива на [странице релиза v1.0.1](https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.0.1). Если значения отличаются, не запускайте программу.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath .\ExboSwitcher_v1.0.1.zip

@@ -191,7 +191,7 @@ No. EXBO Switcher is an independent open-source project. Use it only with your o
 <details>
 <summary><strong>How do I verify the downloaded ZIP file?</strong></summary>
 
-Open PowerShell in the download folder and run the command below using your file name. Compare the `Hash` value with the SHA-256 checksum for the ZIP file on the [matching release page](https://github.com/Pikatoise/exbo-switcher/releases). If they differ, do not run the app.
+Open PowerShell in the download folder and run the command below using your file name. Compare the `Hash` value with the SHA-256 checksum for the ZIP file on the [v1.0.1 release page](https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.0.1). If they differ, do not run the app.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -LiteralPath .\ExboSwitcher_v1.0.1.zip

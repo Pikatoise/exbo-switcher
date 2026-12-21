@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://pikatoise.github.io/exbo-switcher/assets/screenshots/profiles.png">
   <meta property="og:locale" content="en_US">
   <link rel="icon" href="../mark.svg">
-  <link rel="stylesheet" href="../site.css?v=4">
+  <link rel="stylesheet" href="../site.css?v=5">
   <script defer src="../navigation.js"></script>
   <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -42,6 +42,7 @@
 <header>
   <a class="brand" href="#top"><img src="../mark.svg" width="36" height="24" alt="">EXBO Switcher</a>
   <nav>
+    <a href="#memory">Memory</a>
     <a href="#start">Get started</a>
     <a href="#privacy">Privacy</a>
     <a href="#faq">FAQ</a>
@@ -55,7 +56,7 @@
     <div>
       <div class="meta">Windows 10 / 11 · x64 · v1.0.1</div>
       <h1>Switch accounts in STALZONE</h1>
-      <p>Save your EXBO Launcher profiles in EXBO Switcher. Switch with a double-click or right from the Windows system tray.</p>
+      <p>Save each account as a profile. Double-click one or pick a favorite from the Windows system tray. As long as the session is valid, you won’t need to enter your password again.</p>
       <div class="actions">
         <a class="download" href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.1/ExboSwitcher_v1.0.1.zip"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download for Windows</a>
         <a href="#start">Get started ↓</a>
@@ -64,18 +65,37 @@
     <div class="gallery">
       <input type="radio" id="profiles" name="view" checked>
       <label for="profiles">Profiles</label>
-      <picture class="shot"><source media="(max-width: 560px)" srcset="../assets/screenshots/compact.png"><img src="../assets/screenshots/profiles.png" alt="Profile list · EXBO Switcher"></picture>
+      <picture class="shot"><source media="(max-width: 560px)" srcset="../assets/screenshots/compact.png"><source media="(prefers-reduced-motion: no-preference)" srcset="../assets/readme/trailer.webp"><img src="../assets/screenshots/profiles.png" alt="Profile list · EXBO Switcher"></picture>
+      <p class="caption">Search for a profile by name. Press Enter to open EXBO Launcher with that account.</p>
       <input type="radio" id="tray" name="view" >
       <label for="tray">Tray</label>
-      <picture class="shot"><img src="../assets/screenshots/tray.png" alt="Tray favorites · EXBO Switcher"></picture>
+      <picture class="shot"><img src="../assets/readme/tray.webp" alt="Tray favorites · EXBO Switcher"></picture>
+      <p class="caption">Star a profile to launch it from the tray, even when EXBO Launcher is closed.</p>
       <input type="radio" id="editor" name="view" >
       <label for="editor">Notes</label>
-      <picture class="shot"><img src="../assets/screenshots/editor.png" alt="Profile editor · EXBO Switcher"></picture>
+      <picture class="shot"><source media="(prefers-reduced-motion: no-preference)" srcset="../assets/readme/editor.webp"><img src="../assets/screenshots/editor.png" alt="Profile editor · EXBO Switcher"></picture>
+      <p class="caption">Use colors and notes to tell accounts with similar usernames apart.</p>
       <input type="radio" id="import" name="view" >
       <label for="import">Import</label>
-      <picture class="shot"><img src="../assets/screenshots/import.png" alt="Import preview · EXBO Switcher"></picture>
+      <picture class="shot"><img src="../assets/readme/import.webp" alt="Import preview · EXBO Switcher"></picture>
+      <p class="caption">Drag a profile file into Switcher to check its contents before importing.</p>
     </div>
   </div>
+  <section id="memory">
+    <h2>Memory use in the tray</h2>
+    <div>
+      <p>Even with just one account, you can set EXBO Launcher to exit when the game starts. Switcher stays in the tray so you can open the launcher again from there.</p>
+      <figure class="memory">
+        <figcaption>In our test, Switcher used <strong>75% less RAM</strong> than EXBO Launcher.</figcaption>
+        <div>EXBO Launcher <b>231.7 MiB</b></div>
+        <div>EXBO Switcher <b>57.5 MiB</b></div>
+      </figure>
+      <details>
+        <summary>How we measured memory use</summary>
+        <p>We minimized both apps to the system tray on the same PC and sampled each process’s Windows working set (<code>WorkingSet64</code>) once a second. The chart shows the average of 30 readings per process. The difference applies only to those two processes. Results may vary on your PC.</p>
+      </details>
+    </div>
+  </section>
   <section id="start">
     <h2>Get started</h2>
     <div>
@@ -91,7 +111,8 @@
     <h2>Your data</h2>
     <div>
       <p>Profiles stay on your PC. Switcher protects them with Windows DPAPI under your Windows account and collects no telemetry.</p>
-      <p>Keep .exrg and .reg files private. They can contain session data that grants access to your account.</p>
+      <p>To move a profile to your own laptop, export it as an encrypted <code>.exrg</code> file on your PC and import it in Switcher on the laptop.</p>
+      <p><strong>Keep the file private.</strong> Anyone with it can import the profile without a password and gain access to your account. Registry exports (<code>.reg</code>) can also contain session data.</p>
     </div>
   </section>
   <section id="faq">

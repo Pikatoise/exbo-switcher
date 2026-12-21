@@ -21,13 +21,42 @@
 
 <p align="center"><a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#getting-started">Getting started</a> · <a href="#faq">FAQ</a></p>
 
-<p align="center"><img src="docs/assets/screenshots/profiles.png" width="849" alt="Four demo profiles with RiftWalker selected, showing its note and automatic sign-in option"></p>
+<p align="center"><img src="docs/assets/readme/trailer.webp" width="900" alt="Search for SilentFox, add it to favorites and switch to it from the Windows system tray"></p>
 
 ## Overview
 
 **EXBO Switcher** is a free, open-source account manager for people who play STALZONE (formerly STALCRAFT: X) through EXBO Launcher on Windows.
 
-Sign in to each account through the launcher and save it as a separate profile. To switch accounts, double-click the profile you want. Switcher restores the saved session, installation folder and automatic sign-in setting, then starts or restarts the launcher. If the session has expired, sign in again through EXBO Launcher.
+Sign in to each account through the launcher and save it as a separate profile. When you switch profiles, Switcher restores the session, installation folder and automatic sign-in setting, then starts or restarts EXBO Launcher. As long as the session is valid, you won't need to enter your password again.
+
+## Why use EXBO Switcher?
+
+| Task | How to do it in Switcher |
+| --- | --- |
+| Switch accounts | Double-click a profile or select it and press Enter. |
+| Open the launcher from the system tray | Add the profile to your favorites and select it from the Switcher menu in the Windows system tray. |
+| Tell accounts with similar usernames apart | Give profiles descriptive names, assign colors and add notes. |
+| Keep playing on your own laptop | Export the profile on your home PC and import the `.exrg` file on your laptop. |
+
+> **Never share your `.exrg` file.** Anyone with the file can import the profile without a password and gain access to your account.
+
+**Even if you only use one account**, you can set EXBO Launcher to exit when the game starts. This frees up the memory the launcher was using. You can open it again from the system tray with Switcher.
+
+With both apps minimized to the system tray, Switcher used **75% less RAM** on average than EXBO Launcher.
+
+| App in the system tray | Average memory use |
+| --- | ---: |
+| EXBO Launcher | 231.7 MiB |
+| EXBO Switcher | 57.5 MiB |
+
+<details>
+<summary>How we measured memory use</summary>
+
+We sampled the Windows working set (`WorkingSet64`) of both processes on the same PC once a second. The table shows the average of 30 readings per process. The 75% difference applies only to these processes. Results may vary on your PC.
+
+</details>
+
+## Privacy and usage guidelines
 
 **Profile management is entirely local.** Switcher does not send account details, sessions or settings to external servers or collect telemetry. If you agree to install Windows App Runtime, Switcher downloads it from Microsoft. The link in Settings opens GitHub in your browser. EXBO Launcher makes its own network connections.
 
@@ -37,10 +66,9 @@ Sign in to each account through the launcher and save it as a separate profile. 
 
 ## Features
 
-- **Search by name** and put favorites first. Colors and notes help distinguish similar profiles.
-- **Switch accounts** with a double-click, the Enter key or the tray menu.
+- **Search and sort.** Find profiles by name and pin favorites to the top of the list.
 - **Refresh a session** by signing in manually and returning to Switcher with the same account.
-- **Move profiles** with encrypted `.exrg` exports. Select one or more `.exrg` or compatible `.reg` files to preview them before importing. You can also drag files onto the main window to preview them.
+- **Preview imports.** Drag one or more encrypted `.exrg` files or compatible `.reg` files onto the main window to review the profiles before importing.
 - **Keep Switcher handy** with a compact list view, optional startup at Windows sign-in and close-to-tray behavior.
 
 ## Tech stack
@@ -64,29 +92,29 @@ Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protect
 ## Screenshots
 
 <details>
-<summary>Show six screenshots</summary>
+<summary>Show two animations and four screenshots</summary>
 
-<p align="center"><img src="docs/assets/screenshots/compact.png" width="289" alt="Compact window with search, four profiles and launcher controls"></p>
+<p align="center"><img src="docs/assets/readme/compact.webp" width="760" alt="Narrowing the window hides profile details and keeps the list visible"></p>
 
 <p align="center"><em>Narrow the window to hide profile details. Double-click a name to switch profiles.</em></p>
 
-<p align="center"><img src="docs/assets/screenshots/tray.png" width="260" alt="Favorite profiles in the system tray"></p>
+<p align="center"><img src="docs/assets/readme/tray.webp" width="396" alt="Favorite profiles in the system tray"></p>
 
 <p align="center"><em>Choose a favorite without opening the main window.</em></p>
 
-<p align="center"><img src="docs/assets/screenshots/editor.png" width="249" alt="RiftWalker profile editor with a blue color marker and a note"></p>
+<p align="center"><img src="docs/assets/readme/editor.webp" width="398" alt="Changing the RiftWalker color marker to violet and editing the note"></p>
 
 <p align="center"><em>Give each profile a name, a color and a note.</em></p>
 
-<p align="center"><img src="docs/assets/screenshots/import.png" width="449" alt="Import preview for NightStalker.reg with the profile name and installation folder"></p>
+<p align="center"><img src="docs/assets/readme/import.webp" width="580" alt="Import preview for NightStalker.reg with the profile name and installation folder"></p>
 
 <p align="center"><em>Check the profile name and installation folder before importing.</em></p>
 
-<p align="center"><img src="docs/assets/screenshots/setup.png" width="449" alt="First-run options for Switcher and EXBO Launcher"></p>
+<p align="center"><img src="docs/assets/readme/setup.webp" width="580" alt="First-run options for Switcher and EXBO Launcher"></p>
 
 <p align="center"><em>Choose which apps stay in the tray and when the launcher exits.</em></p>
 
-<p align="center"><img src="docs/assets/screenshots/settings.png" width="449" alt="Windows startup options and launcher location"></p>
+<p align="center"><img src="docs/assets/readme/settings.webp" width="580" alt="Windows startup options and launcher location"></p>
 
 <p align="center"><em>In Settings, choose the launcher path and configure how EXBO Launcher exits when the game starts or its window closes.</em></p>
 

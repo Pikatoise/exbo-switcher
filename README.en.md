@@ -21,7 +21,7 @@
 
 <p align="center"><a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#getting-started">Getting started</a> · <a href="#faq">FAQ</a></p>
 
-<p align="center"><img src="docs/assets/readme/trailer.webp" width="900" alt="Search for SilentFox, add it to favorites and switch to it from the Windows system tray"></p>
+<p align="center"><img src="docs/assets/readme/trailer.webp" width="900" alt="SilentFox is added to favorites and selected from the Switcher menu in the Windows system tray. A demo EXBO Launcher window opens showing SilentFox and the Play button."></p>
 
 ## Overview
 

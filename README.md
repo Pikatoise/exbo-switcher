@@ -21,7 +21,7 @@
 
 <p align="center"><a href="#возможности">Возможности</a> · <a href="#скриншоты">Скриншоты</a> · <a href="#быстрый-старт">Быстрый старт</a> · <a href="#faq">FAQ</a></p>
 
-<p align="center"><img src="docs/assets/readme/trailer.webp" width="900" alt="Поиск SilentFox, добавление в избранное и переключение на профиль через трей Windows"></p>
+<p align="center"><img src="docs/assets/readme/trailer.webp" width="900" alt="SilentFox добавляют в избранное и выбирают в меню Switcher в трее Windows. Открывается демоокно EXBO Launcher с аккаунтом SilentFox и кнопкой «Играть»."></p>
 
 ## О проекте
 

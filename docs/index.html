@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://pikatoise.github.io/exbo-switcher/assets/screenshots/profiles.png">
   <meta property="og:locale" content="ru_RU">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="site.css?v=6">
+  <link rel="stylesheet" href="site.css?v=7">
   <script defer src="navigation.js"></script>
   <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -63,15 +63,13 @@
       </div>
     </div>
     <div class="gallery">
-      <input type="radio" id="profiles" name="view" checked>
-      <label for="profiles">Профили</label>
-      <picture class="shot">
-        <source media="(prefers-reduced-motion: no-preference)" srcset="assets/readme/trailer.webp">
-        <source media="(max-width: 560px)" srcset="assets/screenshots/compact.png">
-        <img src="assets/screenshots/profiles.png" alt="Профили EXBO Switcher и выбор аккаунта для входа в EXBO Launcher">
-      </picture>
+      <input type="radio" id="demo" name="view" checked>
+      <label for="demo">Демо</label>
+      <video class="shot" src="assets/demo.mp4" poster="assets/trailer-poster.webp"
+             aria-label="Выбор SilentFox в трее Windows и запуск EXBO Launcher"
+             autoplay muted loop playsinline controls></video>
       <p class="caption">Выберите избранный профиль в трее Windows. EXBO Launcher откроется с этим аккаунтом.
-        <a href="assets/readme/trailer.webp">Открыть демо в полном размере (15 с)</a>
+        <a href="assets/demo.mp4">Открыть демо в полном размере (15 с)</a>
       </p>
       <input type="radio" id="tray" name="view" >
       <label for="tray">Трей</label>
@@ -79,7 +77,10 @@
       <p class="caption">Отметьте профиль звёздочкой, чтобы запускать его из трея, даже когда EXBO Launcher закрыт.</p>
       <input type="radio" id="editor" name="view" >
       <label for="editor">Заметки</label>
-      <picture class="shot"><source media="(prefers-reduced-motion: no-preference)" srcset="assets/readme/editor.webp"><img src="assets/screenshots/editor.png" alt="Редактор профиля · EXBO Switcher"></picture>
+      <picture class="shot">
+        <source media="(prefers-reduced-motion: no-preference)" srcset="assets/readme/editor.webp">
+        <img src="assets/editor-poster.webp" alt="Редактор профиля · EXBO Switcher">
+      </picture>
       <p class="caption">Различайте аккаунты с похожими логинами по цвету и заметкам.</p>
       <input type="radio" id="import" name="view" >
       <label for="import">Импорт</label>

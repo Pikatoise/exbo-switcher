@@ -16,7 +16,7 @@
   <meta property="og:image" content="https://pikatoise.github.io/exbo-switcher/assets/screenshots/profiles.png">
   <meta property="og:locale" content="en_US">
   <link rel="icon" href="../mark.svg">
-  <link rel="stylesheet" href="../site.css?v=6">
+  <link rel="stylesheet" href="../site.css?v=7">
   <script defer src="../navigation.js"></script>
   <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -63,15 +63,13 @@
       </div>
     </div>
     <div class="gallery">
-      <input type="radio" id="profiles" name="view" checked>
-      <label for="profiles">Profiles</label>
-      <picture class="shot">
-        <source media="(prefers-reduced-motion: no-preference)" srcset="../assets/readme/trailer.webp">
-        <source media="(max-width: 560px)" srcset="../assets/screenshots/compact.png">
-        <img src="../assets/screenshots/profiles.png" alt="EXBO Switcher profiles and account selection for EXBO Launcher">
-      </picture>
+      <input type="radio" id="demo" name="view" checked>
+      <label for="demo">Demo</label>
+      <video class="shot" src="../assets/demo.mp4" poster="../assets/trailer-poster.webp"
+             aria-label="Selecting SilentFox from the Windows system tray and opening EXBO Launcher"
+             autoplay muted loop playsinline controls></video>
       <p class="caption">Select a favorite profile from the Windows system tray. EXBO Launcher opens with that account.
-        <a href="../assets/readme/trailer.webp">View full-size demo (15 s)</a>
+        <a href="../assets/demo.mp4">View full-size demo (15 s)</a>
       </p>
       <input type="radio" id="tray" name="view" >
       <label for="tray">Tray</label>
@@ -79,7 +77,10 @@
       <p class="caption">Star a profile to launch it from the tray, even when EXBO Launcher is closed.</p>
       <input type="radio" id="editor" name="view" >
       <label for="editor">Notes</label>
-      <picture class="shot"><source media="(prefers-reduced-motion: no-preference)" srcset="../assets/readme/editor.webp"><img src="../assets/screenshots/editor.png" alt="Profile editor · EXBO Switcher"></picture>
+      <picture class="shot">
+        <source media="(prefers-reduced-motion: no-preference)" srcset="../assets/readme/editor.webp">
+        <img src="../assets/editor-poster.webp" alt="Profile editor · EXBO Switcher">
+      </picture>
       <p class="caption">Use colors and notes to tell accounts with similar usernames apart.</p>
       <input type="radio" id="import" name="view" >
       <label for="import">Import</label>

@@ -10,9 +10,9 @@ namespace ExboSwitcher.App;
 
 public sealed partial class MainWindow
 {
-    private readonly PreferencesStore preferencesStore;
+    private readonly SettingsViewModel settingsModel;
     private readonly ILauncherService launcher;
-    private Preferences preferences = new();
+    private Preferences preferences => settingsModel.Current;
     private TrayIcon? tray;
     private TrayMenuWindow? trayMenu;
     private bool openingMenu;
@@ -89,7 +89,7 @@ public sealed partial class MainWindow
             OpenFromUser();
             return;
         }
-        preferences = settings;
+        settingsModel.InitializeTray(settings);
         initialized = true;
         AddButton.IsEnabled = true;
         TrayMenu(x, y);
@@ -156,9 +156,7 @@ public sealed partial class MainWindow
         busy = true;
         try
         {
-            preferences = await preferencesStore.LoadAsync();
-            if (!preferences.InitialSetupCompleted) await preferencesStore.SaveAsync(preferences);
-            canSaveSize = true;
+            await settingsModel.LoadAsync();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or System.Security.SecurityException)
         {
@@ -282,7 +280,7 @@ public sealed partial class MainWindow
     private async Task ShowPreferences()
     {
         if (busy || dialogOpen) return;
-        if (!canSaveSize) { await SettingsError("BadSettings"); return; }
+        if (!settingsModel.CanSave) { await SettingsError("BadSettings"); return; }
         var view = preferencesView ??= new PreferencesView(T);
         var close = view.Close;
         var favorites = view.Favorites;
@@ -320,7 +318,7 @@ public sealed partial class MainWindow
                 if (view.AutoPath.IsChecked == true || path != null) resolved = control.Locate(path);
                 if (resolved != null)
                 {
-                    settings = new(resolved);
+                    settings = launcherSettings(resolved);
                     initial = settings.Inspect();
                 }
             }
@@ -368,7 +366,7 @@ public sealed partial class MainWindow
             var error = "SetupFailed";
             try
             {
-                await sizeWrite;
+                await settingsModel.PendingResize;
                 if (view.AutoPath.IsChecked != true && (path == null || !launcher.IsValid(path)))
                 {
                     view.LauncherSection.IsExpanded = true;
@@ -392,6 +390,7 @@ public sealed partial class MainWindow
                     CloseToTray = close.IsChecked == true,
                     FavoritesFirst = favorites.IsChecked == true
                 };
+                bool reorder = preferences.FavoritesFirst != next.FavoritesFirst;
                 var changes = new SetupChanges();
                 await changes.ExecuteAsync(async () =>
                 {
@@ -399,10 +398,8 @@ public sealed partial class MainWindow
                     error = "StartupUnavailable";
                     if (startupTouched) startup.Set(auto.IsChecked == true, changes);
                     error = "StorageError";
-                    await preferencesStore.SaveAsync(next);
+                    await settingsModel.SaveAsync(next);
                 });
-                bool reorder = preferences.FavoritesFirst != next.FavoritesFirst;
-                preferences = next;
                 if (reorder && AddButton.IsEnabled) Refresh(SelectedProfile?.Id);
                 return true;
             }

@@ -200,6 +200,28 @@ public sealed class StoreTests : IDisposable
         Assert.Equal(2, reopened.Profiles.Count);
     }
 
+    [Theory]
+    [InlineData("profile")]
+    [InlineData("card")]
+    [InlineData("login")]
+    public async Task DuplicateIdentitiesLeaveOriginalFileIntact(string duplicate)
+    {
+        var accounts = await Seed();
+        var first = accounts.Profiles[0] with { Login = "Example" };
+        var second = accounts.Profiles[1];
+        second = duplicate switch
+        {
+            "profile" => second with { Id = first.Id },
+            "card" => second with { Card = second.Card with { Id = first.Card.Id } },
+            _ => second with { Login = "EXAMPLE" }
+        };
+        var document = new { Version = 3, Revision = Guid.NewGuid(), Profiles = new[] { first, second } };
+        var bytes = new UserProtector().Protect(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(document));
+        File.WriteAllBytes(FilePath, bytes);
+        Assert.Equal(Result.Unreadable, await Create().LoadAsync());
+        Assert.Equal(bytes, File.ReadAllBytes(FilePath));
+    }
+
     [Fact]
     public async Task FutureSchemaIsPreserved()
     {

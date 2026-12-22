@@ -59,10 +59,15 @@ public sealed class AccountService(IAccountStore store, TimeProvider clock)
     public IEnumerable<Profile> Search(string query, bool favoritesFirst = true, bool recent = false)
     {
         string filter = query.Trim();
-        var matches = Profiles.Where(p => p.MatchesName(filter))
-            .OrderByDescending(p => favoritesFirst && p.Favorite);
-        return (recent ? matches.ThenByDescending(p => p.LastUsed) : matches)
-            .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase);
+        IEnumerable<Profile> matches = Profiles;
+        if (filter.Length != 0) matches = matches.Where(p => p.MatchesName(filter));
+        var comparer = StringComparer.CurrentCultureIgnoreCase;
+        if (!favoritesFirst && !recent) return matches.OrderBy(p => p.Name, comparer);
+        var ordered = favoritesFirst
+            ? matches.OrderByDescending(p => p.Favorite)
+            : matches.OrderByDescending(p => p.LastUsed);
+        if (recent && favoritesFirst) ordered = ordered.ThenByDescending(p => p.LastUsed);
+        return ordered.ThenBy(p => p.Name, comparer);
     }
 
     public Task<Result> LoadAsync() => ExecuteAsync(async () => await store.LoadAsync());

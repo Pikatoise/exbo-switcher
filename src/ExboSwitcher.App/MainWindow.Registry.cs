@@ -7,19 +7,12 @@ namespace ExboSwitcher.App;
 
 public sealed partial class MainWindow
 {
-    private (string Root, EbxoCard Card)? registrySnapshot;
-    private bool checkingOpen;
-    private Profile? pendingManual;
+    private readonly ProfileSession session;
+    private readonly OpeningCoordinator openings;
+    private bool checkingOpen => openings.Checking;
     private bool minimized;
-    private bool reloadQueued;
-    private bool openingQueued;
 
-    private Guid? RegistryProfileId()
-    {
-        if (registrySnapshot is not { } snapshot) return null;
-        var match = service.MatchRegistryCard(snapshot.Card);
-        return match.Match == RegistryMatch.Duplicate ? match.Target?.Id : null;
-    }
+    private Guid? RegistryProfileId() => session.ActiveId;
 
     internal void OpenFromUser()
     {
@@ -37,67 +30,54 @@ public sealed partial class MainWindow
             QueueReload(opening: true);
     }
 
-    // Restore, activation and the instance gate can all signal the same opening.
-    private void QueueReload(bool opening)
+    private void QueueReload(bool opening) => openings.Request(opening);
+
+    private async Task ReloadAsync(bool opening)
     {
-        openingQueued |= opening;
-        if (reloadQueued) return;
-        reloadQueued = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, async () =>
-        {
-            bool check = openingQueued || pendingManual != null;
-            reloadQueued = openingQueued = false;
-            if (minimized || checkingOpen || exiting || !Root.IsLoaded || !initialized || busy || dialogOpen ||
-                !AppWindow.IsVisible) return;
-            if (check) await CheckOpening();
-            else if (AddButton.IsEnabled) await Run(service.LoadAsync, loading: true);
-        });
+        if (minimized || exiting || !Root.IsLoaded || !initialized || busy || dialogOpen || !AppWindow.IsVisible) return;
+        if (opening || session.PendingManual != null) await CheckOpening();
+        else if (AddButton.IsEnabled) await Run(service.LoadAsync, loading: true);
     }
 
-    private async Task CheckOpening()
+    private Task CheckOpening() => exiting || busy || dialogOpen
+        ? Task.CompletedTask : openings.CheckAsync(SynchronizeOnOpenAsync);
+
+    private async Task SynchronizeOnOpenAsync()
     {
-        if (checkingOpen || exiting || busy || dialogOpen) return;
-        checkingOpen = true;
-        try
+        if (!await Run(service.LoadAsync, loading: true, selectActive: session.PendingManual == null)) return;
+        if (!AddButton.IsEnabled || !AppWindow.IsVisible || exiting || minimized) return;
+        if (settingsModel.CanSave && !preferences.InitialSetupCompleted && !setupOffered)
         {
-            if (!await Run(service.LoadAsync, loading: true, selectActive: pendingManual == null)) return;
-            if (!AddButton.IsEnabled || !AppWindow.IsVisible || exiting || minimized) return;
-            if (canSaveSize && !preferences.InitialSetupCompleted && !setupOffered)
-            {
-                setupOffered = true;
-                await ShowInitialSetup(preferences.LauncherPath);
-                if (!AppWindow.IsVisible || exiting || minimized) return;
-            }
-            if (pendingManual is { } applied)
-            {
-                Result? outcome = null;
-                bool ok = await Run(async () =>
-                {
-                    outcome = await service.RefreshManualAsync(applied, registrySnapshot, ebxo.ReadSettings);
-                    return outcome is null or Result.LoginMismatch or Result.Missing or Result.Conflict
-                        ? Result.Success : outcome.Value;
-                });
-                if (outcome != null) pendingManual = null;
-                if (!ok || outcome != Result.LoginMismatch) return;
-                // Never offer to rename the source when only the launcher login changed.
-                if (registrySnapshot is not { } latest || latest.Card.Id == applied.Card.Id ||
-                    StringComparer.OrdinalIgnoreCase.Equals(latest.Card.Name, applied.Card.Name)) return;
-                if (RegistryProfileId() is { } target)
-                {
-                    Search.Text = "";
-                    Refresh(target);
-                    return;
-                }
-            }
-            if (RegistryProfileId() == null) await Editor(null, automatic: true);
+            setupOffered = true;
+            await ShowInitialSetup(preferences.LauncherPath);
+            if (!AppWindow.IsVisible || exiting || minimized) return;
         }
-        finally { checkingOpen = false; }
+        if (session.PendingManual is { } applied)
+        {
+            Result? outcome = null;
+            bool ok = await Run(async () =>
+            {
+                outcome = await session.RefreshManualAsync();
+                return outcome is null or Result.LoginMismatch or Result.Missing or Result.Conflict
+                    ? Result.Success : outcome.Value;
+            });
+            if (!ok || outcome != Result.LoginMismatch) return;
+            // Never offer to rename the source when only the launcher login changed.
+            if (!session.IsDifferentAccount(applied)) return;
+            if (RegistryProfileId() is { } target)
+            {
+                Search.Text = "";
+                Refresh(target);
+                return;
+            }
+        }
+        if (RegistryProfileId() == null) await Editor(null, automatic: true);
     }
 
     private async Task<bool> RegistryUnchanged((string Root, EbxoCard Card) expected)
     {
-        var current = ebxo.ReadSettings();
-        if (current == expected) return true;
-        registrySnapshot = current;
+        session.Refresh();
+        if (session.Snapshot == expected) return true;
         Refresh(SelectedProfile?.Id);
         await Notice(T("Error"), T("RegistryChanged"));
         return false;
@@ -135,11 +115,10 @@ public sealed partial class MainWindow
         busy = true;
         try
         {
-            await sizeWrite;
-            if (!canSaveSize) { await SettingsError("BadSettings"); return; }
+            await settingsModel.PendingResize;
+            if (!settingsModel.CanSave) { await SettingsError("BadSettings"); return; }
             var next = preferences.WithIgnored(id, ignored);
-            await preferencesStore.SaveAsync(next);
-            preferences = next;
+            await settingsModel.SaveAsync(next);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {

@@ -19,12 +19,52 @@ $inventory = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'runtime-files.tx
 $knownFiles = $inventory + (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'legacy-runtime-files.txt'))
 $scratch = $null
 $stage = $null
+
+function Initialize-NativeTools {
+    if ($env:IlcUseEnvironmentalTools -eq 'true') { return }
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    if (!(Test-Path -LiteralPath $vswhere)) { return }
+    $query = @('-latest', '-prerelease', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64')
+    if (& $vswhere @query -property installationPath) { return }
+
+    # A split installation can have the linker and matching libraries in different editions.
+    $roots = @(& $vswhere -all -prerelease -products '*' -property installationPath)
+    $tools = foreach ($root in $roots) {
+        Get-ChildItem -LiteralPath "$root\VC\Tools\MSVC" -Directory -ErrorAction SilentlyContinue |
+            Where-Object Name -Match '^\d+\.\d+\.\d+$'
+    }
+    $sdk = Get-ChildItem -LiteralPath "${env:ProgramFiles(x86)}\Windows Kits\10\Lib" -Directory -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^10\.0\.\d+\.\d+$' -and
+            (Test-Path -LiteralPath "$($_.FullName)\um\x64\kernel32.lib") -and
+            (Test-Path -LiteralPath "$($_.FullName)\ucrt\x64\libucrt.lib") } |
+        Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+    if (!$sdk) { return }
+    foreach ($tool in $tools | Sort-Object { [version]$_.Name } -Descending) {
+        $bin = "$($tool.FullName)\bin\Hostx64\x64"
+        if (!(Test-Path -LiteralPath "$bin\link.exe")) { continue }
+        $libs = $tools | Where-Object { $_.Name -eq $tool.Name -and
+            (Test-Path -LiteralPath "$($_.FullName)\lib\x64\libcmt.lib") } | Select-Object -First 1
+        if (!$libs) { continue }
+        $env:Path = "$bin;$env:Path"
+        $env:LIB = "$($libs.FullName)\lib\x64;$($sdk.FullName)\um\x64;$($sdk.FullName)\ucrt\x64"
+        $env:IlcUseEnvironmentalTools = 'true'
+        Write-Verbose "Using split MSVC $($tool.Name) and Windows SDK $($sdk.Name)"
+        return
+    }
+}
+
 try {
     if (!$PublishDirectory) {
         $scratch = New-Item -ItemType Directory -Path (Join-Path $artifacts "publish-$([guid]::NewGuid())")
         $PublishDirectory = Join-Path $scratch.FullName 'package'
-        dotnet publish src/ExboSwitcher.App -c Release -r win-x64 --self-contained true -p:PublishAot=true "-p:BaseOutputPath=$($scratch.FullName)/bin/" -o $PublishDirectory
-        if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
+        $oldPath, $oldLib, $oldTools = $env:Path, $env:LIB, $env:IlcUseEnvironmentalTools
+        try {
+            Initialize-NativeTools
+            dotnet publish src/ExboSwitcher.App -c Release -r win-x64 --self-contained true -p:PublishAot=true "-p:BaseOutputPath=$($scratch.FullName)/bin/" -o $PublishDirectory
+            if ($LASTEXITCODE -ne 0) { throw 'Publish failed.' }
+        } finally {
+            $env:Path, $env:LIB, $env:IlcUseEnvironmentalTools = $oldPath, $oldLib, $oldTools
+        }
     }
     $root = (Resolve-Path -LiteralPath $PublishDirectory).Path
     foreach ($entry in $inventory) {

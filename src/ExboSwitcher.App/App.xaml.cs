@@ -45,7 +45,7 @@ public partial class App : Application
         var startup = new Infrastructure.StartupRegistration(Environment.ProcessPath!);
         var stopMonitor = new CancellationTokenSource();
         var monitor = new Infrastructure.GameExitMonitor(launcher, preferences);
-        _ = Task.Run(() => monitor.RunAsync(stopMonitor.Token));
+        var monitorTask = Task.Run(() => monitor.RunAsync(stopMonitor.Token));
 #endif
         var journal = new Infrastructure.RestartJournal(directory, protector);
         var accounts = new Core.AccountService(store, TimeProvider.System);
@@ -75,12 +75,29 @@ public partial class App : Application
         {
             startupIcon?.Dispose();
             startupIcon = null;
+#if SYNTHETIC_DESKTOP
+            var hive = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(DemoLauncher.RegistryRoot);
+            var registry = new Infrastructure.EbxoSettings(hive);
+#else
+            var registry = new Infrastructure.EbxoSettings();
+#endif
             window = new MainWindow(accounts,
                 preferences, launcher, new Infrastructure.RegFileImporter(), new Infrastructure.RegFileExporter(),
-                new Core.LauncherRestart(launcher, journal), journal, startup);
+                new Core.LauncherRestart(launcher, journal), journal, startup, registry,
+                static path => new Infrastructure.LauncherSettingsService(path));
+#if SYNTHETIC_DESKTOP
+            window.Closed += (_, _) => hive.Dispose();
+#endif
             window.Closed += (_, _) => gate.Dispose();
 #if !SYNTHETIC_DESKTOP
-            window.Closed += (_, _) => stopMonitor.Cancel();
+            window.Closed += async (_, _) =>
+            {
+                stopMonitor.Cancel();
+                try { await monitorTask.ConfigureAwait(false); }
+                catch (OperationCanceledException) when (stopMonitor.IsCancellationRequested) { }
+                catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
+                finally { stopMonitor.Dispose(); }
+            };
 #endif
 #if SYNTHETIC_DESKTOP
             window.Title = "EXBO Switcher · Демо";

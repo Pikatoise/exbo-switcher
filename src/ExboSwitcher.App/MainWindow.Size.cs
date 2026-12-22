@@ -10,8 +10,6 @@ public sealed partial class MainWindow
     // Keep the typed presenter available even when Native AOT projects AppWindow.Presenter as its base type.
     private readonly OverlappedPresenter presenter = OverlappedPresenter.Create();
     private readonly DispatcherTimer sizeTimer = new() { Interval = TimeSpan.FromMilliseconds(300) };
-    private Task sizeWrite = Task.CompletedTask;
-    private bool canSaveSize;
     private (double Width, double Height)? lastSize;
 
     private void InitializeWindowSize()
@@ -32,9 +30,9 @@ public sealed partial class MainWindow
 
         sizeTimer.Tick += (_, _) =>
         {
-            if (busy || !sizeWrite.IsCompleted) return;
+            if (busy || !settingsModel.PendingResize.IsCompleted) return;
             sizeTimer.Stop();
-            sizeWrite = SaveWindowSize();
+            settingsModel.PendingResize = SaveWindowSize();
         };
         // Resizing synchronously inside XamlRoot.Changed can leave the visual tree at the old size.
         AppWindow.Changed += (_, args) =>
@@ -102,23 +100,11 @@ public sealed partial class MainWindow
     private async Task FlushWindowSize()
     {
         sizeTimer.Stop();
-        await sizeWrite;
+        await settingsModel.PendingResize;
         await SaveWindowSize();
     }
 
-    private async Task SaveWindowSize()
-    {
-        if (!canSaveSize || lastSize is not { } size ||
-            (preferences.WindowWidth == size.Width && preferences.WindowHeight == size.Height)) return;
-        var next = preferences with { WindowWidth = size.Width, WindowHeight = size.Height };
-        try
-        {
-            await preferencesStore.SaveAsync(next);
-            preferences = next;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            System.Diagnostics.Debug.WriteLine(e);
-        }
-    }
+    private Task SaveWindowSize() => lastSize is { } size
+        ? settingsModel.SaveSizeAsync(size.Width, size.Height)
+        : Task.CompletedTask;
 }

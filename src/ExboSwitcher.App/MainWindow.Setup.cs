@@ -33,7 +33,7 @@ public sealed partial class MainWindow
             path = control.Locate(selectedPath);
             if (path != null)
             {
-                settings = new(path);
+                settings = launcherSettings(path);
                 available = settings.Inspect().CanSetLauncherTray;
             }
         }
@@ -83,7 +83,7 @@ public sealed partial class MainWindow
             try
             {
                 foreach (var box in panel.Children.OfType<CheckBox>()) box.IsEnabled = false;
-                await sizeWrite;
+                await settingsModel.PendingResize;
                 var changes = new SetupChanges();
                 bool update = available && settings!.Inspect().NeedsLauncherUpdate(minimize);
                 if (update && !await InitialSetup.PrepareAsync(control, path!,
@@ -97,8 +97,7 @@ public sealed partial class MainWindow
                 {
                     if (update) settings!.SetTray(minimize, changes, control);
                     startup.Set(startupBox.IsChecked == true, changes);
-                    if (next != preferences) await preferencesStore.SaveAsync(next);
-                    preferences = next;
+                    if (next != preferences) await settingsModel.SaveAsync(next);
                 });
                 return true;
             }
@@ -121,10 +120,9 @@ public sealed partial class MainWindow
             busy = true;
             try
             {
-                await sizeWrite;
+                await settingsModel.PendingResize;
                 var next = preferences with { InitialSetupCompleted = true };
-                await preferencesStore.SaveAsync(next);
-                preferences = next;
+                await settingsModel.SaveAsync(next);
             }
             catch (Exception e) when (SetupError(e)) { await SettingsError("StorageError"); }
             finally { busy = false; }

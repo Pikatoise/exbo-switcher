@@ -4,6 +4,25 @@ namespace ExboSwitcher.Core.Tests;
 
 public class AccountTests
 {
+    [Fact]
+    public async Task SearchKeepsSnapshotAndActiveMatchAcrossEdits()
+    {
+        var accounts = new AccountService(new MemoryStore(), TimeProvider.System);
+        await accounts.LoadAsync();
+        await accounts.AddAsync(@"C:\Demo", new("Beta", true, "beta"), "", ProfileColor.Blue);
+        await accounts.AddAsync(@"C:\Demo", new("Alpha", true, "alpha"), "", ProfileColor.Blue);
+        var beta = accounts.Profiles.First();
+        var snapshot = accounts.Search(" ");
+        await accounts.ToggleFavoriteAsync(beta.Id);
+        Assert.Equal(["Alpha", "Beta"], snapshot.Select(p => p.Name));
+        Assert.Equal(["Beta", "Alpha"], accounts.Search("").Select(p => p.Name));
+        Assert.Equal(["Alpha", "Beta"], accounts.Search("", false).Select(p => p.Name));
+        Assert.Equal(RegistryMatch.Duplicate, accounts.MatchRegistryCard(beta.Card).Match);
+        await accounts.DeleteAsync(beta.Id);
+        Assert.Equal(RegistryMatch.None, accounts.MatchRegistryCard(beta.Card).Match);
+        Assert.Empty(accounts.Search(" bet "));
+    }
+
     [Theory]
     [InlineData("Alpha", "old", null)]
     [InlineData("Beta", "old", Result.LoginMismatch)]

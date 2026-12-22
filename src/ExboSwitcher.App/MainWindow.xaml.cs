@@ -18,7 +18,7 @@ public sealed class ProfileRow(Profile profile, string? activeLabel = null)
     public Visibility ActiveVisibility => activeLabel == null ? Visibility.Collapsed : Visibility.Visible;
     public string ActiveLabel => activeLabel ?? "";
     public string Star => profile.Favorite ? "★ " : "";
-    public SolidColorBrush Marker => ProfileColorOption.BrushFor(profile.Color);
+    public SolidColorBrush Marker => field ??= ProfileColorOption.BrushFor(profile.Color);
     public override string ToString() => Name;
 }
 
@@ -67,17 +67,26 @@ public sealed partial class MainWindow : Window
 
     public MainWindow(AccountService service, PreferencesStore preferencesStore, ILauncherService launcher,
         IRegFileImporter importer, IRegFileExporter exporter, LauncherRestart restart, IRecoveryStore journal,
-        StartupRegistration startup)
+        StartupRegistration startup, EbxoSettings ebxo, Func<string, LauncherSettingsService> launcherSettings)
     {
+        this.ebxo = ebxo;
+        this.launcherSettings = launcherSettings;
+        session = new ProfileSession(service, ebxo.ReadSettings);
         this.restart = restart;
         this.journal = journal;
         this.startup = startup;
         this.importer = importer;
         this.exporter = exporter;
         this.launcher = launcher;
-        this.preferencesStore = preferencesStore;
+        settingsModel = new SettingsViewModel(preferencesStore);
         this.service = service;
+        catalog = new CatalogViewModel(service, T("ActiveProfile"));
         InitializeComponent();
+        openings = new OpeningCoordinator(DispatcherQueue, ReloadAsync);
+        catalog.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(CatalogViewModel.Rows)) Profiles.ItemsSource = catalog.Rows;
+        };
         AppWindow.SetPresenter(presenter);
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(DragRegion);
@@ -111,7 +120,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
             // Check before queuing: dialogOpen can be reset before the callback runs.
-            bool reload = (externalFocus || pendingManual != null) && !dialogOpen && !checkingOpen && !busy;
+            bool reload = (externalFocus || session.PendingManual != null) && !dialogOpen && !checkingOpen && !busy;
             externalFocus = false;
             if (reload) QueueReload(opening: false);
         };
@@ -152,7 +161,7 @@ public sealed partial class MainWindow : Window
             {
                 ImportButton.IsEnabled = AddButton.IsEnabled = Search.IsEnabled = Profiles.IsEnabled = true;
                 Retry.Visibility = Visibility.Collapsed;
-                registrySnapshot = ebxo.ReadSettings();
+                session.Refresh();
                 if (selectActive && AppWindow.IsVisible && !minimized) selectId = RegistryProfileId();
                 if ((adding || selectId.HasValue) && Search.Text.Length != 0) Search.Text = "";
                 Refresh(adding ? service.Profiles.LastOrDefault()?.Id : selectId ?? id);
@@ -170,10 +179,7 @@ public sealed partial class MainWindow : Window
             {
                 BringForward();
                 ImportButton.IsEnabled = AddButton.IsEnabled = Search.IsEnabled = Profiles.IsEnabled = false;
-                Profiles.ItemsSource = null;
-                visibleRows = null;
-                orderedRows = [];
-                renderedCatalog = null;
+                catalog.Clear();
                 Details.Visibility = Visibility.Collapsed;
                 EmptyPanel.Visibility = Retry.Visibility = Visibility.Visible;
                 EmptyTitle.Text = T("Error");
@@ -277,7 +283,7 @@ public sealed partial class MainWindow : Window
         if (busy || dialogOpen) return;
         (string Root, EbxoCard Card)? source = item != null
             ? (item.EbxoRoot, item.Card)
-            : automatic ? registrySnapshot : ebxo.ReadSettings();
+            : automatic ? session.Snapshot : ebxo.ReadSettings();
         if (source is not { } settings)
         {
             if (!automatic) await Notice(T("Error"), T("RegistryReadError"));
@@ -314,28 +320,29 @@ public sealed partial class MainWindow : Window
                 return;
             }
         }
-        var name = new TextBox { Header = T("Name"), MaxLength = 80, Text = settings.Card.Name, IsReadOnly = item == null };
+        var editor = new ProfileEditorViewModel(service, item, settings.Root, settings.Card);
+        var name = new TextBox { Header = T("Name"), MaxLength = 80, Text = editor.Name, IsReadOnly = editor.IsNew };
         AutomationProperties.SetAutomationId(name, "CardName");
-        var autoLogin = new CheckBox { Content = T("AutoLogin"), IsChecked = settings.Card.Reusable };
-        var note = new TextBox { Header = T("Note"), MaxLength = 1000, Text = item?.Note ?? "",
+        var autoLogin = new CheckBox { Content = T("AutoLogin"), IsChecked = editor.Reusable };
+        var note = new TextBox { Header = T("Note"), MaxLength = 1000, Text = editor.Note,
             AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 112 };
         var color = new ComboBox { Header = T("Color"), HorizontalAlignment = HorizontalAlignment.Stretch,
             ItemTemplate = FrameBorder.Resources["ColorOptionTemplate"].As<DataTemplate>() };
         foreach (var value in Enum.GetValues<ProfileColor>())
             color.Items.Add(new ProfileColorOption(value, T(value.ToString())));
-        color.SelectedIndex = (int)(item?.Color ?? ProfileColor.Blue);
+        color.SelectedIndex = (int)editor.Color;
         var fields = new StackPanel { Spacing = 10, Children = { name, color, note } };
         if (item == null) fields.Children.Insert(1, autoLogin);
         var form = FormHost(T(item is null ? "Add" : "Edit"));
         if (await ShowForm(form, fields, null, name, compactWidth: 260) != FormResult.Primary) return;
         if (item == null && !await RegistryUnchanged(settings)) return;
-        var selected = (ProfileColor)color.SelectedIndex;
-        if (item != null && name.Text.Trim() == item.Name && note.Text.Trim() == item.Note && selected == item.Color)
-            return;
-        bool saved = await Run(() => item is null ? service.AddAsync(settings.Root,
-            settings.Card with { Reusable = autoLogin.IsChecked == true }, note.Text, selected)
-            : service.EditAsync(item.Id, name.Text, note.Text, selected), adding: item is null);
-        if (saved && item == null)
+        editor.Name = name.Text;
+        editor.Note = note.Text;
+        editor.Color = (ProfileColor)color.SelectedIndex;
+        editor.Reusable = autoLogin.IsChecked == true;
+        if (!editor.HasChanges) return;
+        bool saved = await Run(editor.SaveAsync, adding: editor.IsNew);
+        if (saved && editor.IsNew)
             await SetIgnored(settings.Card.Id, false);
     }
 }

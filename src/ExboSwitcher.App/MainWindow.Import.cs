@@ -208,24 +208,24 @@ public sealed partial class MainWindow
             bool syncFailed = false;
             void SynchronizeLauncher(string path)
             {
-                try { new LauncherSettingsService(path).SynchronizeTray(new(), (ILauncherControl)launcher); }
+                try { launcherSettings(path).SynchronizeTray(new(), (ILauncherControl)launcher); }
                 catch (Exception e) when (SetupError(e)) { syncFailed = true; }
             }
             var result = await restart.ApplyCardAsync(preferences.LauncherPath, ConfirmForce,
                 async () =>
                 {
-                    pendingManual = null;
+                    session.PendingManual = null;
                     return await service.ApplyCardAsync(profile, ebxo) == Result.Success;
                 }, launchGame: preferences.AutoLaunchGame && !manual && profile.Card.Reusable,
                 beforeOpen: SynchronizeLauncher);
-            registrySnapshot = ebxo.ReadSettings();
+            session.Refresh();
             Refresh(profile.Id);
             if (result is not (RestartResult.Opened or RestartResult.Cancelled)) BringForward();
             if (result == RestartResult.RootWriteFailed) await Notice(T("ApplyRoot"), T("RootError"));
             else if (result == RestartResult.Pending) await Notice(T("ApplyRoot"), T("PendingRestart"));
             else if (await HandleRestart(result) == RestartResult.Opened)
             {
-                if (manual) pendingManual = service.Profiles.Single(p => p.Id == profile.Id);
+                if (manual) session.PendingManual = service.Profiles.Single(p => p.Id == profile.Id);
                 if (syncFailed) await Notice(T("SetupLauncher"), T("SetupUnavailable"));
                 if (tray?.Available == true) AppWindow.Hide();
             }

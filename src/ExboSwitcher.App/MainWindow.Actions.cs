@@ -31,11 +31,8 @@ public sealed partial class MainWindow
         new Storyboard { Children = { fade } }.Begin();
     }
 
-#if SYNTHETIC_DESKTOP
-    private readonly EbxoSettings ebxo = new(Microsoft.Win32.Registry.CurrentUser.CreateSubKey(DemoLauncher.RegistryRoot));
-#else
-    private readonly EbxoSettings ebxo = new();
-#endif
+    private readonly EbxoSettings ebxo;
+    private readonly Func<string, LauncherSettingsService> launcherSettings;
 
     private void ProfileEntered(object sender, PointerRoutedEventArgs args) => SetProfileMenuVisible((Grid)sender, true);
 

@@ -55,18 +55,10 @@ public sealed class AccountStore(string directory, IDataProtector protector) : I
             try
             {
                 var doc = JsonSerializer.Deserialize(plain, StorageJson.Default.Document);
-                if (doc is not { Version: 1 or 2 or 3, Profiles: not null } || doc.Revision == Guid.Empty ||
-                    doc.Profiles.Any(p => p is null))
+                if (doc is not { Version: 1 or 2 or 3, Profiles: not null } || doc.Revision == Guid.Empty)
                     throw new UnreadableCatalogException();
 
-                // Legacy root-only and label-only entries cannot be applied as EXBO cards.
-                var profiles = doc.Profiles.Where(p => p.Card != null && p.EbxoRoot != null).ToArray();
-                if (profiles.Any(p => !p.IsValid) || profiles.DistinctBy(p => p.Id).Count() != profiles.Length ||
-                    profiles.DistinctBy(p => p.Card.Id).Count() != profiles.Length)
-                    throw new UnreadableCatalogException();
-                var logins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                if (profiles.Any(p => p.Login != null && !logins.Add(p.Login)))
-                    throw new UnreadableCatalogException();
+                var profiles = ValidateProfiles(doc.Profiles);
                 var catalog = new Catalog(doc.Revision, Array.AsReadOnly(profiles));
                 if (profiles.Length != doc.Profiles.Length) Write(file, Encrypt(catalog), null);
                 return catalog;
@@ -79,6 +71,30 @@ public sealed class AccountStore(string directory, IDataProtector protector) : I
         }
     }
 
+    private static Profile[] ValidateProfiles(Profile[] profiles)
+    {
+        var ids = new HashSet<Guid>(profiles.Length);
+        var cards = new HashSet<string>(profiles.Length, StringComparer.Ordinal);
+        HashSet<string>? logins = null;
+        int count = 0;
+        foreach (var profile in profiles)
+        {
+            if (profile == null) throw new UnreadableCatalogException();
+            // Legacy root-only and label-only entries cannot be applied as EXBO cards.
+            if (profile.Card == null || profile.EbxoRoot == null) continue;
+            if (!profile.IsValid || !ids.Add(profile.Id) || !cards.Add(profile.Card.Id))
+                throw new UnreadableCatalogException();
+            if (profile.Login != null)
+            {
+                logins ??= new(StringComparer.OrdinalIgnoreCase);
+                if (!logins.Add(profile.Login)) throw new UnreadableCatalogException();
+            }
+            count++;
+        }
+        return count == profiles.Length ? profiles :
+            profiles.Where(p => p.Card != null && p.EbxoRoot != null).ToArray();
+    }
+
     public Task SaveAsync(Guid expectedRevision, Catalog next) => Task.Run(() =>
     {
         using var lease = Acquire();
@@ -86,7 +102,8 @@ public sealed class AccountStore(string directory, IDataProtector protector) : I
         if (old.Revision != expectedRevision) throw new CatalogConflictException();
         if (next.Profiles.Any(p => !p.IsValid)) throw new InvalidDataException();
         var encrypted = Encrypt(next);
-        var ids = next.Profiles.Select(p => p.Id).ToHashSet();
+        var ids = new HashSet<Guid>(next.Profiles.Count);
+        foreach (var profile in next.Profiles) ids.Add(profile.Id);
         bool removed = old.Profiles.Any(p => !ids.Contains(p.Id));
         if (removed) Write(Backup, encrypted);
         Write(path, encrypted, removed ? null : Backup);

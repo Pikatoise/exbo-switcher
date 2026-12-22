@@ -35,12 +35,13 @@ Sign in to each account through the launcher and save it as a separate profile. 
 | --- | --- |
 | Switch accounts | Double-click a profile or select it and press Enter. |
 | Open the launcher from the system tray | Add the profile to your favorites and select it from the Switcher menu in the Windows system tray. |
+| Start STALZONE directly | Enable automatic game launch and select a profile with automatic sign-in. |
 | Tell accounts with similar usernames apart | Give profiles descriptive names, assign colors and add notes. |
 | Keep playing on your own laptop | Export the profile on your home PC and import the `.exrg` file on your laptop. |
 
 > **Never share your `.exrg` file.** Anyone with the file can import the profile without a password and gain access to your account.
 
-**Even if you only use one account**, you can set EXBO Launcher to exit when the game starts. This frees up the memory the launcher was using. You can open it again from the system tray with Switcher.
+To free up memory while playing, turn off «Сворачивать в трей» (Minimize to tray) under «Лаунчер игры». EXBO Launcher will exit when the game starts. Switcher has its own tray setting under «Приложение».
 
 With both apps minimized to the system tray, Switcher used **75% less RAM** on average than EXBO Launcher.
 
@@ -112,11 +113,11 @@ Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protect
 
 <p align="center"><img src="docs/assets/readme/setup.webp" width="580" alt="First-run options for Switcher and EXBO Launcher"></p>
 
-<p align="center"><em>Choose which apps stay in the tray and when the launcher exits.</em></p>
+<p align="center"><em>First-run setup in v1.0.1. Version 1.1.0 also offers automatic game launch.</em></p>
 
 <p align="center"><img src="docs/assets/readme/settings.webp" width="580" alt="Windows startup options and launcher location"></p>
 
-<p align="center"><em>In Settings, choose the launcher path and configure how EXBO Launcher exits when the game starts or its window closes.</em></p>
+<p align="center"><em>Settings in v1.0.1. Version 1.1.0 groups Switcher and EXBO Launcher options separately.</em></p>
 
 </details>
 
@@ -143,6 +144,13 @@ Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protect
 <summary><strong>How do I switch between STALZONE accounts quickly?</strong></summary>
 
 Double-click a saved profile in EXBO Switcher. Add frequently used profiles to your favorites to select them directly from the Switcher menu in the Windows system tray.
+
+</details>
+
+<details>
+<summary><strong>How do I start STALZONE when I select a profile?</strong></summary>
+
+In Settings, under «Лаунчер игры» (Game launcher), enable «Автоматический запуск игры» (Automatic game launch). Select a profile with automatic sign-in enabled and a valid session. EXBO Launcher starts in the background and opens STALZONE. Close the game before switching accounts.
 
 </details>
 

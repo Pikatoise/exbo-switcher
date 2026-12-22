@@ -113,11 +113,11 @@ Switcher хранит данные в `%LOCALAPPDATA%\ExboSwitcher`. Windows DPA
 
 <p align="center"><img src="docs/assets/readme/setup.webp" width="580" alt="Первоначальная настройка Switcher и EXBO Launcher"></p>
 
-<p align="center"><em>Первоначальная настройка в v1.1.0. В версии 1.1.0 здесь также можно включить автоматический запуск игры.</em></p>
+<p align="center"><em>Первоначальная настройка в версии 1.0.1. С версии 1.1.0 здесь также можно включить автоматический запуск игры.</em></p>
 
 <p align="center"><img src="docs/assets/readme/settings.webp" width="580" alt="Автозапуск в Windows и путь к лаунчеру"></p>
 
-<p align="center"><em>Настройки в v1.1.0. В версии 1.1.0 параметры Switcher и EXBO Launcher разделены на две группы.</em></p>
+<p align="center"><em>Настройки в версии 1.0.1. С версии 1.1.0 параметры Switcher и EXBO Launcher разделены на две группы.</em></p>
 
 </details>
 

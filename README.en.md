@@ -113,11 +113,11 @@ Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protect
 
 <p align="center"><img src="docs/assets/readme/setup.webp" width="580" alt="First-run options for Switcher and EXBO Launcher"></p>
 
-<p align="center"><em>First-run setup in v1.1.0. Version 1.1.0 also offers automatic game launch.</em></p>
+<p align="center"><em>First-run setup in 1.0.1. Version 1.1.0 also offers automatic game launch.</em></p>
 
 <p align="center"><img src="docs/assets/readme/settings.webp" width="580" alt="Windows startup options and launcher location"></p>
 
-<p align="center"><em>Settings in v1.1.0. Version 1.1.0 groups Switcher and EXBO Launcher options separately.</em></p>
+<p align="center"><em>Settings in 1.0.1. Version 1.1.0 groups Switcher and EXBO Launcher options separately.</em></p>
 
 </details>
 

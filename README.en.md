@@ -5,11 +5,11 @@
 <p align="center">Switch between STALZONE accounts in EXBO Launcher from the Windows system tray.</p>
 
 <p align="center">
-  <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.0.1/ExboSwitcher_v1.0.1.zip"><img src="https://img.shields.io/badge/Download-v1.0.1-0969DA?style=for-the-badge" alt="Download ExboSwitcher_v1.0.1.zip"></a>
+  <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.1.0/ExboSwitcher_v1.1.0.zip"><img src="https://img.shields.io/badge/Download-v1.1.0-0969DA?style=for-the-badge" alt="Download ExboSwitcher_v1.1.0.zip"></a>
 </p>
 
 <!-- virustotal:start -->
-<p align="center">🛡️ VirusTotal · <a href="https://www.virustotal.com/gui/file/10b9c7a37433b9bb066804c0486d8aabbeb5e92eede983d67a705cdb9820a296">ZIP (0/67)</a> · <a href="https://www.virustotal.com/gui/file/40066846a22b91c7f2c63929de05d471950d65b1bd129095c4efd7ad50d934af">EXE (0/69)</a></p>
+<p align="center">🛡️ VirusTotal · <a href="https://www.virustotal.com/gui/file/aa25515ad54caded4b02afe71a86a577fffc56b7cfa9ed367b299ce9ff98d639">ZIP (0/67)</a> · <a href="https://www.virustotal.com/gui/file/854ef85b05b077dd4674ec6f938b8b1d392a205d7954b6ba6b93794d7699423b">EXE (0/55)</a></p>
 <!-- virustotal:end -->
 
 <p align="center">
@@ -113,11 +113,11 @@ Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protect
 
 <p align="center"><img src="docs/assets/readme/setup.webp" width="580" alt="First-run options for Switcher and EXBO Launcher"></p>
 
-<p align="center"><em>First-run setup in v1.0.1. Version 1.1.0 also offers automatic game launch.</em></p>
+<p align="center"><em>First-run setup in v1.1.0. Version 1.1.0 also offers automatic game launch.</em></p>
 
 <p align="center"><img src="docs/assets/readme/settings.webp" width="580" alt="Windows startup options and launcher location"></p>
 
-<p align="center"><em>Settings in v1.0.1. Version 1.1.0 groups Switcher and EXBO Launcher options separately.</em></p>
+<p align="center"><em>Settings in v1.1.0. Version 1.1.0 groups Switcher and EXBO Launcher options separately.</em></p>
 
 </details>
 
@@ -128,7 +128,7 @@ Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protect
 <details>
 <summary>Install Switcher and save your first profile</summary>
 
-1. Download `ExboSwitcher_v1.0.1.zip` using the button above. Extract all six files into one folder and run `ExboSwitcher.exe`.
+1. Download `ExboSwitcher_v1.1.0.zip` using the button above. Extract all six files into one folder and run `ExboSwitcher.exe`.
 2. If prompted, install Windows App Runtime 2 (x64). The download requires an internet connection.
 3. Review the startup and tray options. Apply your choices or skip setup. If Switcher cannot find the launcher, open the gear menu and select `ExboLauncher.exe`.
 4. Sign in to EXBO Launcher. Return to Switcher and accept the prompt to save the profile, or click **Добавить профиль** (Add profile).
@@ -199,10 +199,10 @@ No. EXBO Switcher is an independent open-source project. Use it only with your o
 <details>
 <summary><strong>How do I verify the downloaded ZIP file?</strong></summary>
 
-Open PowerShell in the download folder and run the command below using your file name. Compare the `Hash` value with the SHA-256 checksum for the ZIP file on the [v1.0.1 release page](https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.0.1). If they differ, do not run the app.
+Open PowerShell in the download folder and run the command below using your file name. Compare the `Hash` value with the SHA-256 checksum for the ZIP file on the [v1.1.0 release page](https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.1.0). If they differ, do not run the app.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\ExboSwitcher_v1.0.1.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\ExboSwitcher_v1.1.0.zip
 ```
 
 </details>

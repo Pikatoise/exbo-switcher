@@ -63,13 +63,17 @@ public sealed partial class LauncherService : ILauncherControl
         public uint Pid;
         public nint Window;
         public int Count;
+        public nint LauncherWindow;
+        public int LauncherCount;
     }
 
     private static unsafe void RequestHiddenClose(int pid)
     {
         WindowSearch search = new() { Pid = (uint)pid };
         EnumWindows(&Visit, (nint)(&search));
-        if (search.Count != 1) return;
+        // JavaFX may retain several hidden top-level windows during game launch.
+        if (search.LauncherCount == 1) search.Window = search.LauncherWindow;
+        else if (search.Count != 1) return;
         GetWindowThreadProcessId(search.Window, out uint owner);
         if (owner == search.Pid) PostMessageW(search.Window, 0x10, 0, 0);
     }
@@ -83,6 +87,14 @@ public sealed partial class LauncherService : ILauncherControl
         {
             search->Count++;
             search->Window = window;
+            const string title = "EXBO Launcher";
+            char* buffer = stackalloc char[title.Length + 2];
+            int length = GetWindowTextW(window, buffer, title.Length + 2);
+            if (length == title.Length && new ReadOnlySpan<char>(buffer, length).SequenceEqual(title))
+            {
+                search->LauncherCount++;
+                search->LauncherWindow = window;
+            }
         }
         return 1;
     }
@@ -95,6 +107,8 @@ public sealed partial class LauncherService : ILauncherControl
     private static partial nint GetWindow(nint window, uint command);
     [LibraryImport("user32.dll")]
     private static partial int GetWindowTextLengthW(nint window);
+    [LibraryImport("user32.dll")]
+    private static unsafe partial int GetWindowTextW(nint window, char* buffer, int maxCount);
     [LibraryImport("user32.dll")]
     private static partial int PostMessageW(nint window, uint message, nuint wParam, nint lParam);
 }

@@ -209,7 +209,7 @@ public sealed partial class MainWindow
                 {
                     pendingManual = null;
                     return await service.ApplyCardAsync(profile, ebxo) == Result.Success;
-                });
+                }, launchGame: preferences.AutoLaunchGame && !manual && profile.Card.Reusable);
             registrySnapshot = ebxo.ReadSettings();
             Refresh(profile.Id);
             if (result is not (RestartResult.Opened or RestartResult.Cancelled)) BringForward();

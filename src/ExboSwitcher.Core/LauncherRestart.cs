@@ -1,14 +1,17 @@
 namespace ExboSwitcher.Core;
 
 public sealed record LauncherIdentity(int Pid, long StartedUtc, string Path);
-public enum RestartResult { Opened, OpenFailed, Missing, Ambiguous, Cancelled, Changed, CloseFailed, Retry, Pending, Failed, Closed, RootWriteFailed }
+public enum RestartResult { Opened, OpenFailed, Missing, Ambiguous, Cancelled, Changed, CloseFailed, Retry, Pending, Failed, Closed, RootWriteFailed, GameRunning }
 
 public interface ILauncherControl
 {
     string? Locate(string? selected);
     LauncherIdentity? Find(string path);
     Task<bool> CloseAsync(LauncherIdentity process, bool force);
+    Task RestoreFromTrayAsync(LauncherIdentity process, CancellationToken stop) => Task.CompletedTask;
     Task<bool> OpenExactAsync(string path);
+    Task<bool> OpenGameAsync(string path) => OpenExactAsync(path);
+    bool GameRunning() => false;
 }
 
 public interface IRecoveryStore
@@ -29,22 +32,24 @@ public sealed class LauncherRestart(ILauncherControl control, IRecoveryStore rec
     public Task<RestartResult> CloseAsync(string? selected, Func<Task<bool>> consent) =>
         StopAsync(selected, consent, reopen: false);
 
-    public Task<RestartResult> ApplyCardAsync(string? selected, Func<Task<bool>> consent, Func<Task<bool>> writeCard) =>
-        StopAsync(selected, consent, reopen: true, writeCard: writeCard);
+    public Task<RestartResult> ApplyCardAsync(string? selected, Func<Task<bool>> consent, Func<Task<bool>> writeCard,
+        bool launchGame = false) =>
+        StopAsync(selected, consent, reopen: true, writeCard: writeCard, launchGame: launchGame);
 
     private Task<RestartResult> StopAsync(string? selected, Func<Task<bool>> consent, bool reopen,
-        Func<Task<bool>>? writeCard = null) =>
+        Func<Task<bool>>? writeCard = null, bool launchGame = false) =>
         Execute(async () =>
         {
             if (recovery.Read() != null) return RestartResult.Pending;
             var path = control.Locate(selected);
             if (path == null) return RestartResult.Missing;
+            if (launchGame && control.GameRunning()) return RestartResult.GameRunning;
             var process = control.Find(path);
             if (!reopen && process == null) return RestartResult.Closed;
             if (process == null)
             {
                 if (writeCard != null && !await writeCard()) return RestartResult.RootWriteFailed;
-                return await control.OpenExactAsync(path) ? RestartResult.Opened : RestartResult.OpenFailed;
+                return await Open(path, launchGame) ? RestartResult.Opened : RestartResult.OpenFailed;
             }
 
             RestartResult Abort(RestartResult result) => reopen ? Finish(result) : result;
@@ -61,8 +66,9 @@ public sealed class LauncherRestart(ILauncherControl control, IRecoveryStore rec
                 }
             }
             if (control.Find(path) != null) return Abort(RestartResult.Changed);
+            if (launchGame && control.GameRunning()) return Abort(RestartResult.GameRunning);
             if (writeCard != null && !await writeCard()) return Abort(RestartResult.RootWriteFailed);
-            return reopen ? await Reopen(path) : RestartResult.Closed;
+            return reopen ? await Reopen(path, launchGame) : RestartResult.Closed;
         });
 
     public Task<RestartResult> RecoverAsync(string? selected, bool reopen) =>
@@ -76,8 +82,11 @@ public sealed class LauncherRestart(ILauncherControl control, IRecoveryStore rec
             return await Reopen(path);
         });
 
-    private async Task<RestartResult> Reopen(string path) =>
-        await control.OpenExactAsync(path) ? Finish(RestartResult.Opened) : RestartResult.Retry;
+    private Task<bool> Open(string path, bool launchGame) =>
+        launchGame ? control.OpenGameAsync(path) : control.OpenExactAsync(path);
+
+    private async Task<RestartResult> Reopen(string path, bool launchGame = false) =>
+        await Open(path, launchGame) ? Finish(RestartResult.Opened) : RestartResult.Retry;
 
     private RestartResult Finish(RestartResult result)
     {

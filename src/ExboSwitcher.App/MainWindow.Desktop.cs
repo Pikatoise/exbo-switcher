@@ -213,7 +213,7 @@ public sealed partial class MainWindow
         public readonly TextBlock Path = new() { TextWrapping = TextWrapping.Wrap };
         public readonly TextBlock Warning = new() { TextWrapping = TextWrapping.Wrap };
         public readonly Button Pick = new(), Reset = new();
-        public readonly CheckBox ExitGame = new(), DisableTray = new();
+        public readonly CheckBox AutoLaunchGame = new(), ExitGame = new(), DisableTray = new();
         public readonly TextBlock LauncherWarning = new() { TextWrapping = TextWrapping.Wrap };
         public readonly TextBlock StartupWarning = new() { TextWrapping = TextWrapping.Wrap };
         public readonly StackPanel Panel;
@@ -224,6 +224,9 @@ public sealed partial class MainWindow
             Favorites.Content = text("FavoritesFirst");
             Pick.Content = text("PickPath");
             Reset.Content = text("AutoPath");
+            AutoLaunchGame.Content = new TextBlock { Text = text("AutoLaunchGame"), TextWrapping = TextWrapping.Wrap };
+            AutomationProperties.SetAutomationId(AutoLaunchGame, "SettingsAutoLaunchGame");
+            ToolTipService.SetToolTip(AutoLaunchGame, text("AutoLaunchGameHint"));
             ExitGame.Content = new TextBlock { Text = text("SetupExitGame"), TextWrapping = TextWrapping.Wrap };
             DisableTray.Content = new TextBlock { Text = text("SetupDisableTray"), TextWrapping = TextWrapping.Wrap };
             StartupWarning.Text = text("StartupUnavailable");
@@ -256,7 +259,7 @@ public sealed partial class MainWindow
                 new TextBlock { Text = "ExboLauncher.exe", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
                 Path, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Pick, Reset } },
                 new TextBlock { Text = text("SetupLauncher"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
-                ExitGame, DisableTray, LauncherWarning, Divider(), project } };
+                AutoLaunchGame, ExitGame, DisableTray, LauncherWarning, Divider(), project } };
         }
     }
 
@@ -272,6 +275,7 @@ public sealed partial class MainWindow
         close.IsEnabled = tray?.Available == true;
         view.Warning.Visibility = close.IsEnabled ? Visibility.Collapsed : Visibility.Visible;
         favorites.IsChecked = preferences.FavoritesFirst;
+        view.AutoLaunchGame.IsChecked = preferences.AutoLaunchGame;
         auto.IsEnabled = true;
         auto.IsChecked = false;
         auto.Content = T("Startup");
@@ -359,6 +363,7 @@ public sealed partial class MainWindow
                 var next = preferences with
                 {
                     LauncherPath = path,
+                    AutoLaunchGame = view.AutoLaunchGame.IsChecked == true,
                     CloseToTray = close.IsChecked == true,
                     FavoritesFirst = favorites.IsChecked == true
                 };
@@ -386,7 +391,7 @@ public sealed partial class MainWindow
         view.Reset.Click += Reset;
         view.Pick.Click += Pick;
         auto.Click += TouchStartup;
-        try { await ShowForm(form, view.Panel, 560, submit: Submit); }
+        try { await ShowForm(form, view.Panel, 604, submit: Submit); }
         finally
         {
             view.Reset.Click -= Reset;

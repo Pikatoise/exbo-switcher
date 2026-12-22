@@ -34,7 +34,25 @@ public sealed partial class LauncherService : ILauncherService
 
     public Task<LauncherResult> OpenAsync(string? selectedPath) => OpenResolvedAsync(selectedPath, discover: true);
 
-    private Task<LauncherResult> OpenResolvedAsync(string? selectedPath, bool discover = false) => Task.Run(() =>
+    public bool GameRunning()
+    {
+        using var self = Process.GetCurrentProcess();
+        foreach (var name in new[] { "stalzoner", "ExensLauncher" })
+        {
+            var processes = Process.GetProcessesByName(name);
+            try
+            {
+                if (processes.Any(p => p.SessionId == self.SessionId)) return true;
+            }
+            finally { foreach (var process in processes) process.Dispose(); }
+        }
+        return false;
+    }
+
+    public async Task<bool> OpenGameAsync(string path) =>
+        await OpenResolvedAsync(path, launchGame: true) == LauncherResult.Started;
+
+    private Task<LauncherResult> OpenResolvedAsync(string? selectedPath, bool discover = false, bool launchGame = false) => Task.Run(() =>
     {
         try
         {
@@ -56,11 +74,14 @@ public sealed partial class LauncherService : ILauncherService
             {
                 foreach (var candidate in candidates) candidate.Dispose();
             }
-            using var process = Process.Start(new ProcessStartInfo(path)
+            var start = new ProcessStartInfo(path)
             {
                 WorkingDirectory = Path.GetDirectoryName(path)!,
                 UseShellExecute = false
-            });
+            };
+            if (launchGame && GameLaunchArguments.TryStart(start)) return LauncherResult.Started;
+            GameLaunchArguments.Recover(path);
+            using var process = Process.Start(start);
             return process == null ? LauncherResult.Failed : LauncherResult.Started;
         }
         catch (Exception e) when (e is IOException or Win32Exception or UnauthorizedAccessException

@@ -10,6 +10,8 @@ public sealed record Preferences
     public bool InitialSetupCompleted { get; init; } = true;
     public bool CloseToTray { get; init; } = true;
     public bool FavoritesFirst { get; init; } = true;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AutoLaunchGame { get; init; }
     // Accept retired keys in older settings without writing them back.
     [JsonIgnore]
     public bool ConfirmDeletion => true;

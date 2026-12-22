@@ -9,6 +9,14 @@ public sealed class RestartTests
         public LauncherIdentity? Running = new(12, 34, "synthetic");
         public bool CloseOnly, Block, RejectOpen, DenyWrite, Ambiguous;
         public int Closed, Forced, Opened;
+        public bool Playing;
+        public int GameStarts;
+        public bool GameRunning() => Playing;
+        public Task<bool> OpenGameAsync(string path)
+        {
+            GameStarts++;
+            return OpenExactAsync(path);
+        }
         public string? Entry;
 
         public string? Locate(string? selected) => selected;
@@ -39,6 +47,39 @@ public sealed class RestartTests
 
         public void Clear() => Entry = null;
         public string? Read() => Entry;
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task GameLaunchIsLimitedToProfileApplication(bool auto, bool running)
+    {
+        var f = new Fixture();
+        if (!running) f.Running = null;
+        var restart = new LauncherRestart(f, f);
+        var result = await restart.ApplyCardAsync("synthetic", () => Task.FromResult(false), () =>
+        {
+            Assert.Null(f.Running);
+            Assert.Equal(0, f.Opened);
+            return Task.FromResult(true);
+        }, auto);
+        Assert.Equal(RestartResult.Opened, result);
+        Assert.Equal(1, f.Opened);
+        await restart.RestartAsync("synthetic", () => Task.FromResult(false));
+        Assert.Equal(auto ? 1 : 0, f.GameStarts);
+    }
+
+    [Fact]
+    public async Task PlayingPreventsSwitchBeforeClosingOrWriting()
+    {
+        var f = new Fixture { Playing = true };
+        var result = await new LauncherRestart(f, f).ApplyCardAsync("synthetic",
+            () => throw new Exception(), () => throw new Exception(), true);
+        Assert.Equal(RestartResult.GameRunning, result);
+        Assert.Equal(0, f.Closed + f.Opened);
+        Assert.Null(f.Entry);
     }
 
     [Theory]

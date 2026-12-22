@@ -143,6 +143,10 @@
   <data name="SetupIntro" xml:space="preserve"><value>Выбирайте профиль в Switcher. Он останется в трее, а EXBO Launcher закроется после запуска игры.</value></data>
   <data name="SetupSwitcher" xml:space="preserve"><value>EXBO Switcher</value></data>
   <data name="SetupLauncher" xml:space="preserve"><value>EXBO Launcher</value></data>
+  <data name="AutoLaunchGame" xml:space="preserve"><value>Автоматически запускать игру при смене профиля</value></data>
+  <data name="AutoLaunchGameHint" xml:space="preserve"><value>EXBO откроется в фоне и запустит STALZONE. Для профиля должен быть включён автовход.</value></data>
+  <data name="GameLaunchRecoveryFailed" xml:space="preserve"><value>Не удалось проверить параметры запуска EXBO. Закройте лаунчер и перезапустите Switcher.</value></data>
+  <data name="GameRunning" xml:space="preserve"><value>Игра уже запущена или запускается. Закройте её перед сменой профиля.</value></data>
   <data name="SetupExitGame" xml:space="preserve"><value>Автоматически выходить при старте игры</value></data>
   <data name="SetupDisableTray" xml:space="preserve"><value>Отключить сворачивание в трей при закрытии</value></data>
   <data name="SetupMissing" xml:space="preserve"><value>Лаунчер не найден. Укажите путь к нему в настройках Switcher.</value></data>

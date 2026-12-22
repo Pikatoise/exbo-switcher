@@ -104,6 +104,15 @@ public sealed partial class MainWindow
         busy = true;
         try
         {
+            if (launcher is LauncherService installed && installed.Locate(preferences.LauncherPath) is { } path)
+            {
+                try { await Task.Run(() => GameLaunchArguments.Recover(path)); }
+                catch (Exception e) when (SetupError(e))
+                {
+                    BringForward();
+                    await Notice(T("AutoLaunchGame"), T("GameLaunchRecoveryFailed"));
+                }
+            }
             if (journal.Read() != null) await HandleRestart(RestartResult.Pending);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
@@ -128,6 +137,7 @@ public sealed partial class MainWindow
             {
                 RestartResult.Ambiguous or RestartResult.Changed => "IdentityChanged",
                 RestartResult.CloseFailed => "CloseFailed",
+                RestartResult.GameRunning => "GameRunning",
                 RestartResult.Missing => "LauncherMissing",
                 _ => "RestartFailed"
             }));

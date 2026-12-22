@@ -57,8 +57,8 @@
   <data name="Open" xml:space="preserve"><value>Открыть EXBO Switcher</value></data>
   <data name="ShowCard" xml:space="preserve"><value>Сменить аккаунт вручную</value></data>
   <data name="Exit" xml:space="preserve"><value>Выйти из приложения</value></data>
-  <data name="CloseToTray" xml:space="preserve"><value>При закрытии сворачивать в трей</value></data>
-  <data name="FavoritesFirst" xml:space="preserve"><value>Сначала избранные</value></data>
+  <data name="CloseToTray" xml:space="preserve"><value>Сворачивать в трей</value></data>
+  <data name="FavoritesFirst" xml:space="preserve"><value>Сначала избранные (синяя звездочка избранного)</value></data>
   <data name="BadSettings" xml:space="preserve"><value>Не удалось загрузить настройки. Применены стандартные значения. Файл изменится только при сохранении настроек.</value></data>
   <data name="TrayFailure" xml:space="preserve"><value>Значок трея недоступен. Закрытие окна завершит приложение.</value></data>
   <data name="OpenLauncher" xml:space="preserve"><value>Запустить лаунчер</value></data>
@@ -67,6 +67,9 @@
   <data name="LauncherError" xml:space="preserve"><value>Не удалось открыть лаунчер. Проверьте путь и права доступа.</value></data>
   <data name="LauncherRunning" xml:space="preserve"><value>Лаунчер уже запущен. Откройте его через панель задач или трей.</value></data>
   <data name="AutoPath" xml:space="preserve"><value>Автоматический поиск</value></data>
+  <data name="AutoPathLabel" xml:space="preserve"><value>Авто - {0}</value></data>
+  <data name="PathNotFound" xml:space="preserve"><value>не найден</value></data>
+  <data name="ManualMissing" xml:space="preserve"><value>Выбранный файл лаунчера не найден. Выберите ExboLauncher.exe заново в настройках.</value></data>
   <data name="PickPath" xml:space="preserve"><value>Выбрать файл</value></data>
   <data name="InvalidPath" xml:space="preserve"><value>Выберите локальный файл ExboLauncher.exe.</value></data>
   <data name="ManualSwitch" xml:space="preserve"><value>Войти вручную и обновить</value></data>
@@ -140,15 +143,14 @@
   <data name="FormError" xml:space="preserve"><value>Не удалось открыть диалоговое окно.</value></data>
   <data name="InitialSetup" xml:space="preserve"><value>Первоначальная настройка</value></data>
   <data name="GitHubProject" xml:space="preserve"><value>Проект на GitHub</value></data>
-  <data name="SetupIntro" xml:space="preserve"><value>Выбирайте профиль в Switcher. Он останется в трее, а EXBO Launcher закроется после запуска игры.</value></data>
-  <data name="SetupSwitcher" xml:space="preserve"><value>EXBO Switcher</value></data>
-  <data name="SetupLauncher" xml:space="preserve"><value>EXBO Launcher</value></data>
-  <data name="AutoLaunchGame" xml:space="preserve"><value>Автоматически запускать игру при смене профиля</value></data>
+  <data name="SetupSwitcher" xml:space="preserve"><value>Приложение</value></data>
+  <data name="SetupLauncher" xml:space="preserve"><value>Лаунчер игры</value></data>
+  <data name="AutoLaunchGame" xml:space="preserve"><value>Автоматический запуск игры</value></data>
   <data name="AutoLaunchGameHint" xml:space="preserve"><value>EXBO откроется в фоне и запустит STALZONE. Для профиля должен быть включён автовход.</value></data>
   <data name="GameLaunchRecoveryFailed" xml:space="preserve"><value>Не удалось проверить параметры запуска EXBO. Закройте лаунчер и перезапустите Switcher.</value></data>
   <data name="GameRunning" xml:space="preserve"><value>Игра уже запущена или запускается. Закройте её перед сменой профиля.</value></data>
-  <data name="SetupExitGame" xml:space="preserve"><value>Автоматически выходить при старте игры</value></data>
-  <data name="SetupDisableTray" xml:space="preserve"><value>Отключить сворачивание в трей при закрытии</value></data>
+  <data name="SetupGameHint" xml:space="preserve"><value>При входе в аккаунт игра запускается автоматически.</value></data>
+  <data name="LauncherTrayHint" xml:space="preserve"><value>Рекомендуем отключить этот параметр, чтобы лаунчер EXBO не расходовал лишнюю память.</value></data>
   <data name="SetupMissing" xml:space="preserve"><value>Лаунчер не найден. Укажите путь к нему в настройках Switcher.</value></data>
   <data name="SetupUnavailable" xml:space="preserve"><value>Часть параметров недоступна. Проверьте файл настроек EXBO Launcher.</value></data>
   <data name="SetupApply" xml:space="preserve"><value>Применить</value></data>

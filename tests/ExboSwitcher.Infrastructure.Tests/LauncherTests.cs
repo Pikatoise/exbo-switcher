@@ -15,7 +15,7 @@ public sealed class LauncherTests : IDisposable
     }
 
     [Fact]
-    public void InvalidSelectionFallsBackToInstallation()
+    public void OnlyAutomaticSelectionUsesInstallation()
     {
         string wrong = Path.Combine(root, "Other.exe");
         File.WriteAllBytes(wrong, []);
@@ -24,7 +24,8 @@ public sealed class LauncherTests : IDisposable
         string bin = Directory.CreateDirectory(Path.Combine(root, "java", "bin")).FullName;
         string file = Path.Combine(bin, "ExboLauncher.exe");
         File.WriteAllBytes(file, []);
-        Assert.Equal(file, launcher.Resolve(wrong, () => root));
+        Assert.Null(launcher.Resolve(wrong, () => root));
+        Assert.Null(launcher.Resolve(Path.Combine(root, "ExboLauncher.exe"), () => throw new InvalidOperationException()));
         Assert.Equal(file, launcher.Resolve(null, () => root));
     }
 

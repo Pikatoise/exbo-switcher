@@ -47,10 +47,13 @@ public sealed partial class GameExitMonitor(ILauncherControl launcher, Preferenc
         var settings = new LauncherSettingsService(path);
         var modified = settings.LastWriteUtc;
         if (cached is { } last && last.Path == path && last.Write == modified) return last.Enabled;
-        var enabled = settings.Inspect().Configured.HasFlag(SetupOption.ExitOnGameStart);
+        var enabled = MonitorTray(settings.Inspect()) != null;
         cached = (path, modified, enabled);
         return enabled;
     }
+
+    private static bool? MonitorTray(SetupState state) =>
+        state.CanSetLauncherTray && !state.NeedsLauncherUpdate(state.LauncherTray) ? state.LauncherTray : null;
 
     public async Task RunAsync(CancellationToken stop)
     {
@@ -109,28 +112,29 @@ public sealed partial class GameExitMonitor(ILauncherControl launcher, Preferenc
         if (!StringComparer.OrdinalIgnoreCase.Equals(settings.GameExecutable, file)) return;
         var identity = launcher.Find(path);
         if (identity == null || identity.StartedUtc >= time ||
-            !settings.Inspect().Configured.HasFlag(SetupOption.ExitOnGameStart)) return;
+            MonitorTray(settings.Inspect()) is not bool tray) return;
 
         await Task.Delay(TimeSpan.FromSeconds(5), stop);
-        bool restore = settings.Inspect().Configured.HasFlag(SetupOption.DisableTray);
         async Task<bool> CanClose()
         {
             stop.ThrowIfCancellationRequested();
             if (!stillRunning() || launcher.Locate((await preferences.LoadAsync()).LauncherPath) != path ||
                 launcher.Find(path) != identity) return false;
-            var flags = settings.Inspect().Configured;
-            return flags.HasFlag(SetupOption.ExitOnGameStart) && (!restore || flags.HasFlag(SetupOption.DisableTray));
+            return MonitorTray(settings.Inspect()) == tray;
+        }
+
+        if (tray)
+        {
+            if (await CanClose()) launcher.CloseVisibleWindow(identity);
+            return;
         }
 
         // If EXBO hides the stage during the first close, restore and retry once.
-        for (int attempt = 0; attempt < (restore ? 2 : 1); attempt++)
+        for (int attempt = 0; attempt < 2; attempt++)
         {
             if (!await CanClose()) return;
-            if (restore)
-            {
-                await launcher.RestoreFromTrayAsync(identity, stop);
-                if (!await CanClose()) return;
-            }
+            await launcher.RestoreFromTrayAsync(identity, stop);
+            if (!await CanClose()) return;
             stop.ThrowIfCancellationRequested();
             if (await launcher.CloseAsync(identity, force: false)) return;
         }

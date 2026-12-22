@@ -10,6 +10,13 @@ public enum SetupOption
 
 public readonly record struct SetupState(SetupOption Available, SetupOption Configured)
 {
+    public bool ExitOnGameEnd { get; init; }
+    public bool CanSetLauncherTray => Available.HasFlag(SetupOption.Launcher);
+    public bool LauncherTray => !Configured.HasFlag(SetupOption.DisableTray);
+    public bool NeedsLauncherUpdate(bool tray) => CanSetLauncherTray &&
+        (ExitOnGameEnd || Configured != LauncherOptions(tray));
+    public static SetupOption LauncherOptions(bool tray) => tray ? SetupOption.None : SetupOption.Launcher;
+
     public SetupOption Changes(SetupOption selected)
     {
         if ((selected & ~Available) != 0) throw new IOException("Settings changed or unavailable.");

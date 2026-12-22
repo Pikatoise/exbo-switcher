@@ -34,6 +34,25 @@ public sealed class LauncherSettingsTests : IDisposable, ILauncherControl
     public Task<bool> CloseAsync(LauncherIdentity process, bool force) => throw new NotSupportedException();
     public Task<bool> OpenExactAsync(string path) => throw new NotSupportedException();
 
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    [InlineData(false, 2)]
+    public void SynchronizationKeepsTrayAndIsIdempotent(bool tray, int mode)
+    {
+        File.WriteAllText(file, JsonSerializer.Serialize(new { tray, exit_new = mode }));
+        Assert.Equal(mode != (tray ? 2 : 0), service.Inspect().NeedsLauncherUpdate(tray));
+        service.SynchronizeTray(new(), this);
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        Assert.Equal(tray, doc.RootElement.GetProperty("tray").GetBoolean());
+        Assert.Equal(tray ? 2 : 0, doc.RootElement.GetProperty("exit_new").GetInt32());
+        using var locked = File.OpenRead(file);
+        service.SynchronizeTray(new(), this);
+    }
+
     [Fact]
     public void ClearingOptionsPreservesUntouchedExitMode()
     {

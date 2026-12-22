@@ -197,7 +197,7 @@ public sealed partial class MainWindow
         BringForward();
         var message = T(result switch
         {
-            LauncherResult.Missing => "LauncherMissing",
+            LauncherResult.Missing => preferences.LauncherPath == null ? "LauncherMissing" : "ManualMissing",
             LauncherResult.AlreadyRunning => "LauncherRunning",
             _ => "LauncherError"
         });
@@ -212,8 +212,9 @@ public sealed partial class MainWindow
         public readonly CheckBox Close = new(), Favorites = new(), Startup = new();
         public readonly TextBlock Path = new() { TextWrapping = TextWrapping.Wrap };
         public readonly TextBlock Warning = new() { TextWrapping = TextWrapping.Wrap };
-        public readonly Button Pick = new(), Reset = new();
-        public readonly CheckBox AutoLaunchGame = new(), ExitGame = new(), DisableTray = new();
+        public readonly Button Pick = new();
+        public readonly CheckBox AutoLaunchGame = new(), LauncherTray = new(), AutoPath = new();
+        public readonly Expander AppSection, LauncherSection;
         public readonly TextBlock LauncherWarning = new() { TextWrapping = TextWrapping.Wrap };
         public readonly TextBlock StartupWarning = new() { TextWrapping = TextWrapping.Wrap };
         public readonly StackPanel Panel;
@@ -221,19 +222,22 @@ public sealed partial class MainWindow
         public PreferencesView(Func<string, string> text)
         {
             Close.Content = text("CloseToTray");
-            Favorites.Content = text("FavoritesFirst");
+            Favorites.Content = new TextBlock { Text = text("FavoritesFirst"), TextWrapping = TextWrapping.Wrap };
+            Favorites.HorizontalAlignment = HorizontalAlignment.Stretch;
             Pick.Content = text("PickPath");
-            Reset.Content = text("AutoPath");
+            AutoPath.Content = text("AutoPath");
+            AutomationProperties.SetAutomationId(Favorites, "SettingsFavorites");
+            AutomationProperties.SetAutomationId(AutoPath, "SettingsAutoPath");
+            AutomationProperties.SetAutomationId(Pick, "SettingsPickPath");
+            AutomationProperties.SetAutomationId(Path, "SettingsPath");
             AutoLaunchGame.Content = new TextBlock { Text = text("AutoLaunchGame"), TextWrapping = TextWrapping.Wrap };
             AutomationProperties.SetAutomationId(AutoLaunchGame, "SettingsAutoLaunchGame");
             ToolTipService.SetToolTip(AutoLaunchGame, text("AutoLaunchGameHint"));
-            ExitGame.Content = new TextBlock { Text = text("SetupExitGame"), TextWrapping = TextWrapping.Wrap };
-            DisableTray.Content = new TextBlock { Text = text("SetupDisableTray"), TextWrapping = TextWrapping.Wrap };
+            LauncherTray.Content = text("CloseToTray");
             StartupWarning.Text = text("StartupUnavailable");
             Warning.Text = text("TrayFailure");
             AutomationProperties.SetAutomationId(Startup, "SettingsStartup");
-            AutomationProperties.SetAutomationId(ExitGame, "SettingsExitGame");
-            AutomationProperties.SetAutomationId(DisableTray, "SettingsDisableTray");
+            AutomationProperties.SetAutomationId(LauncherTray, "SettingsLauncherTray");
             var project = new HyperlinkButton
             {
                 NavigateUri = new Uri("https://github.com/Pikatoise/exbo-switcher"),
@@ -254,12 +258,24 @@ public sealed partial class MainWindow
             ToolTipService.SetToolTip(project, project.NavigateUri.AbsoluteUri);
             static Border Divider() => new() { Height = 1, Margin = new Thickness(0, 6, 0, 6),
                 Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Outline"] };
-            Panel = new StackPanel { Spacing = 6, Children = { Favorites, Close, Warning, Startup, StartupWarning,
-                Divider(),
+            Expander Section(string key, string id, params UIElement[] items)
+            {
+                var content = new StackPanel { Spacing = 4 };
+                foreach (var item in items) content.Children.Add(item);
+                var section = new Expander
+                {
+                    Header = text(key), Content = content, HorizontalAlignment = HorizontalAlignment.Stretch,
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 8, 12, 10)
+                };
+                AutomationProperties.SetAutomationId(section, id);
+                return section;
+            }
+            AppSection = Section("SetupSwitcher", "SettingsAppSection", Favorites, Close, Warning, Startup, StartupWarning);
+            LauncherSection = Section("SetupLauncher", "SettingsLauncherSection",
+                AutoLaunchGame, LauncherTray, SettingHint(text("LauncherTrayHint")), LauncherWarning, Divider(),
                 new TextBlock { Text = "ExboLauncher.exe", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
-                Path, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Pick, Reset } },
-                new TextBlock { Text = text("SetupLauncher"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold },
-                AutoLaunchGame, ExitGame, DisableTray, LauncherWarning, Divider(), project } };
+                Path, AutoPath, Pick);
+            Panel = new StackPanel { Spacing = 8, Children = { AppSection, LauncherSection, Divider(), project } };
         }
     }
 
@@ -284,19 +300,24 @@ public sealed partial class MainWindow
         catch (Exception e) when (SetupError(e)) { view.StartupWarning.Visibility = Visibility.Visible; }
         bool startupTouched = false;
         void TouchStartup(object sender, RoutedEventArgs args) => startupTouched = true;
-        string? path = preferences.LauncherPath;
+        view.AppSection.IsExpanded = view.LauncherSection.IsExpanded = false;
+        string? manualPath = preferences.LauncherPath;
+        view.AutoPath.IsChecked = manualPath == null;
+        string? path = manualPath;
         var control = (ILauncherControl)launcher;
         string? resolved = null;
         LauncherSettingsService? settings = null;
         SetupState initial = default;
         void ReadLauncher()
         {
+            var previousPath = resolved;
+            bool preserveTray = initial.CanSetLauncherTray && initial.LauncherTray != view.LauncherTray.IsChecked;
             resolved = null;
             settings = null;
             initial = default;
             try
             {
-                resolved = control.Locate(path);
+                if (view.AutoPath.IsChecked == true || path != null) resolved = control.Locate(path);
                 if (resolved != null)
                 {
                     settings = new(resolved);
@@ -304,22 +325,21 @@ public sealed partial class MainWindow
                 }
             }
             catch (Exception e) when (SetupError(e)) { }
-            view.ExitGame.IsEnabled = initial.Available.HasFlag(SetupOption.ExitOnGameStart);
-            view.DisableTray.IsEnabled = initial.Available.HasFlag(SetupOption.DisableTray);
-            view.ExitGame.IsChecked = initial.Configured.HasFlag(SetupOption.ExitOnGameStart);
-            view.DisableTray.IsChecked = initial.Configured.HasFlag(SetupOption.DisableTray);
-            view.LauncherWarning.Text = T(resolved == null ? "SetupMissing" : "SetupUnavailable");
-            view.LauncherWarning.Visibility = initial.Available.HasFlag(SetupOption.Launcher)
-                ? Visibility.Collapsed : Visibility.Visible;
+            view.LauncherTray.IsEnabled = initial.CanSetLauncherTray;
+            if (!preserveTray || !initial.CanSetLauncherTray || !StringComparer.OrdinalIgnoreCase.Equals(previousPath, resolved))
+                view.LauncherTray.IsChecked = initial.CanSetLauncherTray && initial.LauncherTray;
+            view.LauncherWarning.Text = T(resolved != null ? "SetupUnavailable" :
+                view.AutoPath.IsChecked == true ? "SetupMissing" : "ManualMissing");
+            view.LauncherWarning.Visibility = initial.CanSetLauncherTray ? Visibility.Collapsed : Visibility.Visible;
+            view.Pick.IsEnabled = view.AutoPath.IsChecked != true;
+            view.Path.Text = view.Pick.IsEnabled ? path ?? T("PathNotFound")
+                : string.Format(T("AutoPathLabel"), resolved ?? T("PathNotFound"));
         }
         ReadLauncher();
-        var pathLabel = view.Path;
-        pathLabel.Text = path ?? T("AutoPath");
         var form = FormHost(T("Settings"));
-        void Reset(object sender, RoutedEventArgs args)
+        void TogglePath(object sender, RoutedEventArgs args)
         {
-            path = null;
-            pathLabel.Text = T("AutoPath");
+            path = view.AutoPath.IsChecked == true ? null : (manualPath ??= resolved);
             ReadLauncher();
         }
         async void Pick(object sender, RoutedEventArgs args)
@@ -332,7 +352,7 @@ public sealed partial class MainWindow
                 if (file == null) return;
                 if (launcher.IsValid(file.Path))
                 {
-                    pathLabel.Text = path = file.Path;
+                    manualPath = path = file.Path;
                     ReadLauncher();
                 }
                 else await SettingsError("InvalidPath");
@@ -349,10 +369,15 @@ public sealed partial class MainWindow
             try
             {
                 await sizeWrite;
-                var desired = (view.ExitGame.IsChecked == true ? SetupOption.ExitOnGameStart : 0)
-                    | (view.DisableTray.IsChecked == true ? SetupOption.DisableTray : 0);
-                var mask = (desired ^ initial.Configured) & initial.Available;
-                if (mask != 0)
+                if (view.AutoPath.IsChecked != true && (path == null || !launcher.IsValid(path)))
+                {
+                    view.LauncherSection.IsExpanded = true;
+                    await Notice(form.Title, T("ManualMissing"));
+                    return false;
+                }
+                bool minimize = view.LauncherTray.IsChecked == true;
+                bool update = initial.NeedsLauncherUpdate(minimize);
+                if (update)
                 {
                     if (!StringComparer.OrdinalIgnoreCase.Equals(control.Locate(path), resolved))
                         throw new IOException("Launcher changed.");
@@ -370,7 +395,7 @@ public sealed partial class MainWindow
                 var changes = new SetupChanges();
                 await changes.ExecuteAsync(async () =>
                 {
-                    if (mask != 0) settings!.Apply(mask, desired, changes, control);
+                    if (update) settings!.SetTray(minimize, changes, control);
                     error = "StartupUnavailable";
                     if (startupTouched) startup.Set(auto.IsChecked == true, changes);
                     error = "StorageError";
@@ -388,13 +413,16 @@ public sealed partial class MainWindow
             }
             finally { busy = false; }
         }
-        view.Reset.Click += Reset;
+        view.AutoPath.Click += TogglePath;
         view.Pick.Click += Pick;
         auto.Click += TouchStartup;
-        try { await ShowForm(form, view.Panel, 604, submit: Submit); }
+        var previous = form.Scroll.VerticalScrollBarVisibility;
+        form.Scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
+        try { await ShowForm(form, view.Panel, 604, submit: Submit, splitButtons: true); }
         finally
         {
-            view.Reset.Click -= Reset;
+            form.Scroll.VerticalScrollBarVisibility = previous;
+            view.AutoPath.Click -= TogglePath;
             view.Pick.Click -= Pick;
             auto.Click -= TouchStartup;
         }

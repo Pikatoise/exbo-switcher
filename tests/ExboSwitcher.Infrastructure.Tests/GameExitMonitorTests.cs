@@ -12,6 +12,12 @@ public sealed class GameExitMonitorTests
     {
         public LauncherIdentity? Running = new(1, 1, path);
         public int Requests;
+        public int VisibleCloses;
+        public void CloseVisibleWindow(LauncherIdentity process)
+        {
+            Assert.Equal(Running, process);
+            VisibleCloses++;
+        }
         public int Restores;
         public int Failures;
         public Action? OnRestore;
@@ -36,7 +42,7 @@ public sealed class GameExitMonitorTests
 
     [Theory]
     [InlineData("hidden", 1, 1)]
-    [InlineData("tray-enabled", 0, 1)]
+    [InlineData("tray-enabled", 0, 0)]
     [InlineData("retry", 2, 2)]
     [InlineData("unresponsive", 2, 2)]
     [InlineData("replaced", 1, 0)]
@@ -50,7 +56,7 @@ public sealed class GameExitMonitorTests
             var launcher = new Launcher(Path.Combine(root.FullName, "java", "bin", "ExboLauncher.exe"));
             var runtime = root.CreateSubdirectory("runtime").FullName;
             var settings = Path.Combine(runtime, "settings.json");
-            const string enabled = """{"exit_new":0,"tray":true}""";
+            const string enabled = """{"exit_new":2,"tray":true}""";
             File.WriteAllText(settings, scenario == "tray-enabled" ? enabled : """{"exit_new":0,"tray":false}""");
             launcher.Failures = scenario switch { "retry" => 1, "unresponsive" => 3, _ => 0 };
             bool running = true;
@@ -64,6 +70,7 @@ public sealed class GameExitMonitorTests
             await monitor.OnGameStartedAsync(Path.Combine(runtime, "stalcraft", "stalzone_rust", "stalzoner.exe"),
                 DateTime.UtcNow.AddSeconds(1).Ticks, () => running, default);
             Assert.Equal(restores, launcher.Restores);
+            Assert.Equal(scenario == "tray-enabled" ? 1 : 0, launcher.VisibleCloses);
             Assert.Equal(closes, launcher.Requests);
         }
         finally { root.Delete(true); }
@@ -81,7 +88,7 @@ public sealed class GameExitMonitorTests
             var launcher = new Launcher(Path.Combine(root.FullName, "java", "bin", "ExboLauncher.exe"));
             var runtime = root.CreateSubdirectory("runtime").FullName;
             var settings = Path.Combine(runtime, "settings.json");
-            File.WriteAllText(settings, """{"exit_new":0}""");
+            File.WriteAllText(settings, """{"exit_new":0,"tray":false}""");
             var monitor = new GameExitMonitor(launcher, new(root.FullName));
             var file = Path.Combine(runtime, "stalcraft", "stalzone_rust", "stalzoner.exe");
             bool StillRunning()

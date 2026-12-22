@@ -36,6 +36,15 @@ public sealed partial class LauncherService : ILauncherControl
         finally { foreach (var process in candidates) process.Dispose(); }
     }
 
+    public void CloseVisibleWindow(LauncherIdentity identity)
+    {
+        if (!IsValid(identity.Path) || Find(identity.Path) != identity) return;
+        using var process = Process.GetProcessById(identity.Pid);
+        _ = process.SafeHandle;
+        if (Identify(process) == identity && process.MainWindowHandle != 0)
+            process.CloseMainWindow();
+    }
+
     public async Task<bool> CloseAsync(LauncherIdentity identity, bool force)
     {
         if (!IsValid(identity.Path) || Find(identity.Path) != identity) throw new AmbiguousLauncherException();

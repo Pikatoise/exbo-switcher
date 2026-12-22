@@ -138,7 +138,7 @@ public sealed partial class MainWindow
                 RestartResult.Ambiguous or RestartResult.Changed => "IdentityChanged",
                 RestartResult.CloseFailed => "CloseFailed",
                 RestartResult.GameRunning => "GameRunning",
-                RestartResult.Missing => "LauncherMissing",
+                RestartResult.Missing => preferences.LauncherPath == null ? "LauncherMissing" : "ManualMissing",
                 _ => "RestartFailed"
             }));
         return result;

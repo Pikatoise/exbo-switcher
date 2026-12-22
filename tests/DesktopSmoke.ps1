@@ -2,7 +2,7 @@ param([string]$Executable, [switch]$SyntheticDesktop, [switch]$SetupFromTray)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 if (Get-Process ExboSwitcher,ExboSwitcher.App -ErrorAction SilentlyContinue | Where-Object {
-    !$SyntheticDesktop -or !$_.Path -or $_.Path -notlike "$(Split-Path $PSScriptRoot)\artifacts\publish\*"
+    !$SyntheticDesktop -or $_.ProcessName -eq 'ExboSwitcher.App'
 }) { throw 'Close the running app first.' }
 $directory = Join-Path $env:LOCALAPPDATA ExboSwitcher
 if ($SyntheticDesktop) {
@@ -61,7 +61,11 @@ function Invoke-Control([string]$id, [string]$value, [switch]$Owned) {
         }
         $control = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
         if ($control -and $control.Current.IsEnabled) {
-            if ($value) {
+            if ($id -in 'SettingsAppSection','SettingsLauncherSection') {
+                $section = $control.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                if ($section.Current.ExpandCollapseState -ne 'Collapsed') { throw "$id should start collapsed" }
+                $section.Expand()
+            } elseif ($value) {
                 $control.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($value)
             } elseif ($control.Current.ControlType -eq [System.Windows.Automation.ControlType]::CheckBox) {
                 $control.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
@@ -95,9 +99,10 @@ if ($showSetup) {
             $original = Get-Content "$directory/runtime/settings.json" -Raw
             Invoke-Control LauncherButton
             Invoke-Control SettingsButton
+            Invoke-Control SettingsAppSection -Owned
             Invoke-Control SettingsStartup -Owned
-            Invoke-Control SettingsExitGame -Owned
-            Invoke-Control SettingsDisableTray -Owned
+            Invoke-Control SettingsLauncherSection -Owned
+            Invoke-Control SettingsLauncherTray -Owned
             Invoke-Control PrimaryButton -Owned
             Invoke-Control CloseButton
             if ((Get-Content "$directory/runtime/settings.json" -Raw) -cne $original) {
@@ -107,7 +112,11 @@ if ($showSetup) {
             Invoke-Control PrimaryButton
             Write-Output 'Setup from tray, skip, inline settings and close consent passed'
         } else {
+            Invoke-Control SetupAutoLaunchGame -Owned
             Invoke-Control PrimaryButton -Owned
+            if (!(Get-Content "$directory/settings.json" -Raw | ConvertFrom-Json).AutoLaunchGame) {
+                throw 'Automatic game launch was not saved.'
+            }
         }
         $config = Get-Content "$directory/runtime/settings.json" -Raw | ConvertFrom-Json
         if ($config.exit_new -ne 0 -or $config.tray -or $config.run_on_start -ne $true) { throw 'Launcher setup failed.' }
@@ -125,8 +134,15 @@ if ($showSetup) {
     Write-Output 'First-run setup passed'
 }
 if ($SyntheticDesktop) {
+    if ($showSetup) {
+        $config.exit_new = 1
+        $config | ConvertTo-Json | Set-Content "$directory/runtime/settings.json" -Encoding ASCII
+    }
     Invoke-Control SwitchButton
     Restore-FromTray
+    if ($showSetup -and (Get-Content "$directory/runtime/settings.json" -Raw | ConvertFrom-Json).exit_new -ne 0) {
+        throw 'Profile switch did not synchronize the launcher.'
+    }
     $main = [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
     $active = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'ActiveProfile')
@@ -322,10 +338,9 @@ if ($SyntheticDesktop) {
 Invoke-Control SettingsButton
 if ($SyntheticDesktop) {
     $checkBox = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
-        [System.Windows.Automation.ControlType]::CheckBox)
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'SettingsFavorites')
     $settingsButton = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'SettingsExitGame')
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'SettingsAppSection')
     function Get-FavoritesToggle {
         $dialog = $main.FindAll([System.Windows.Automation.TreeScope]::Children,
             [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
@@ -339,6 +354,7 @@ if ($SyntheticDesktop) {
             $link.Current.Name -notlike '*GitHub*' -or !$link.Current.IsKeyboardFocusable) {
             throw 'GitHub link is missing or inaccessible in Settings.'
         }
+        Invoke-Control SettingsAppSection -Owned
         $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $checkBox).GetCurrentPattern(
             [System.Windows.Automation.TogglePattern]::Pattern)
     }
@@ -375,7 +391,17 @@ if ($SyntheticDesktop) {
     }
     Add-Type -AssemblyName System.Windows.Forms
     $settingsWindow = [System.Windows.Automation.AutomationElement]::FromHandle($form)
-    foreach ($id in 'SettingsExitGame','SettingsDisableTray') {
+    Invoke-Control SettingsLauncherSection -Owned
+    $pick = $settingsWindow.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'SettingsPickPath'))
+    if (!$pick -or $pick.Current.IsEnabled) { throw 'Automatic discovery should disable the file picker.' }
+    $pathLabel = $settingsWindow.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'SettingsPath'))
+    $expectedPath = Join-Path $directory 'java\bin\ExboLauncher.exe'
+    if ($pathLabel.Current.Name -notlike "* - $expectedPath") { throw 'Missing automatic path.' }
+    foreach ($id in 'SettingsAutoLaunchGame','SettingsLauncherTray','SettingsAutoPath') {
         $item = $settingsWindow.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
             [System.Windows.Automation.PropertyCondition]::new(
                 [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id))
@@ -384,7 +410,11 @@ if ($SyntheticDesktop) {
         $before = $pattern.Current.ToggleState
         $pattern.Toggle()
         if ($before -eq $pattern.Current.ToggleState) { throw "Could not toggle $id" }
+        if ($id -eq 'SettingsLauncherTray') { $trayPattern = $pattern; $chosenTray = $pattern.Current.ToggleState }
     }
+    if (!$pick.Current.IsEnabled) { throw 'Manual selection should enable the file picker.' }
+    if ($pathLabel.Current.Name -ne $expectedPath) { throw 'Missing manual path.' }
+    if ($trayPattern.Current.ToggleState -ne $chosenTray) { throw 'Changing discovery reset the tray choice.' }
     Write-Output 'Inline launcher settings passed'
     [void][TrayTest]::PostMessageW($form, 0x10, 0, 0)
     $timer = [Diagnostics.Stopwatch]::StartNew()

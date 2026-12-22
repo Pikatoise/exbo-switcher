@@ -1,6 +1,7 @@
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using ExboSwitcher.Core;
+using ExboSwitcher.Infrastructure;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -204,12 +205,19 @@ public sealed partial class MainWindow
         SwitchButton.IsEnabled = false;
         try
         {
+            bool syncFailed = false;
+            void SynchronizeLauncher(string path)
+            {
+                try { new LauncherSettingsService(path).SynchronizeTray(new(), (ILauncherControl)launcher); }
+                catch (Exception e) when (SetupError(e)) { syncFailed = true; }
+            }
             var result = await restart.ApplyCardAsync(preferences.LauncherPath, ConfirmForce,
                 async () =>
                 {
                     pendingManual = null;
                     return await service.ApplyCardAsync(profile, ebxo) == Result.Success;
-                }, launchGame: preferences.AutoLaunchGame && !manual && profile.Card.Reusable);
+                }, launchGame: preferences.AutoLaunchGame && !manual && profile.Card.Reusable,
+                beforeOpen: SynchronizeLauncher);
             registrySnapshot = ebxo.ReadSettings();
             Refresh(profile.Id);
             if (result is not (RestartResult.Opened or RestartResult.Cancelled)) BringForward();
@@ -218,6 +226,7 @@ public sealed partial class MainWindow
             else if (await HandleRestart(result) == RestartResult.Opened)
             {
                 if (manual) pendingManual = service.Profiles.Single(p => p.Id == profile.Id);
+                if (syncFailed) await Notice(T("SetupLauncher"), T("SetupUnavailable"));
                 if (tray?.Available == true) AppWindow.Hide();
             }
         }

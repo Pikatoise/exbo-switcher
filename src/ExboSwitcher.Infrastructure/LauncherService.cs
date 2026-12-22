@@ -16,7 +16,7 @@ public sealed partial class LauncherService : ILauncherService
 
     public string? Resolve(string? selected, Func<string?> readRoot)
     {
-        if (selected != null && IsValid(selected)) return Path.GetFullPath(selected);
+        if (selected != null) return IsValid(selected) ? Path.GetFullPath(selected) : null;
         var root = readRoot();
         if (string.IsNullOrWhiteSpace(root)) return null;
         string candidate = Path.Combine(root, "java", "bin", FileName);

@@ -59,12 +59,23 @@ public sealed class RestartTests
         var f = new Fixture();
         if (!running) f.Running = null;
         var restart = new LauncherRestart(f, f);
+        bool applied = false;
+        int synchronizations = 0;
         var result = await restart.ApplyCardAsync("synthetic", () => Task.FromResult(false), () =>
         {
             Assert.Null(f.Running);
             Assert.Equal(0, f.Opened);
+            applied = true;
             return Task.FromResult(true);
-        }, auto);
+        }, auto, path =>
+        {
+            Assert.True(applied);
+            Assert.Equal("synthetic", path);
+            Assert.Null(f.Running);
+            Assert.Equal(0, f.Opened);
+            synchronizations++;
+        });
+        Assert.Equal(1, synchronizations);
         Assert.Equal(RestartResult.Opened, result);
         Assert.Equal(1, f.Opened);
         await restart.RestartAsync("synthetic", () => Task.FromResult(false));

@@ -8,6 +8,7 @@ public interface ILauncherControl
     string? Locate(string? selected);
     LauncherIdentity? Find(string path);
     Task<bool> CloseAsync(LauncherIdentity process, bool force);
+    void CloseVisibleWindow(LauncherIdentity process) => throw new NotSupportedException();
     Task RestoreFromTrayAsync(LauncherIdentity process, CancellationToken stop) => Task.CompletedTask;
     Task<bool> OpenExactAsync(string path);
     Task<bool> OpenGameAsync(string path) => OpenExactAsync(path);
@@ -33,11 +34,11 @@ public sealed class LauncherRestart(ILauncherControl control, IRecoveryStore rec
         StopAsync(selected, consent, reopen: false);
 
     public Task<RestartResult> ApplyCardAsync(string? selected, Func<Task<bool>> consent, Func<Task<bool>> writeCard,
-        bool launchGame = false) =>
-        StopAsync(selected, consent, reopen: true, writeCard: writeCard, launchGame: launchGame);
+        bool launchGame = false, Action<string>? beforeOpen = null) =>
+        StopAsync(selected, consent, reopen: true, writeCard: writeCard, launchGame: launchGame, beforeOpen: beforeOpen);
 
     private Task<RestartResult> StopAsync(string? selected, Func<Task<bool>> consent, bool reopen,
-        Func<Task<bool>>? writeCard = null, bool launchGame = false) =>
+        Func<Task<bool>>? writeCard = null, bool launchGame = false, Action<string>? beforeOpen = null) =>
         Execute(async () =>
         {
             if (recovery.Read() != null) return RestartResult.Pending;
@@ -49,6 +50,7 @@ public sealed class LauncherRestart(ILauncherControl control, IRecoveryStore rec
             if (process == null)
             {
                 if (writeCard != null && !await writeCard()) return RestartResult.RootWriteFailed;
+                beforeOpen?.Invoke(path);
                 return await Open(path, launchGame) ? RestartResult.Opened : RestartResult.OpenFailed;
             }
 
@@ -68,6 +70,7 @@ public sealed class LauncherRestart(ILauncherControl control, IRecoveryStore rec
             if (control.Find(path) != null) return Abort(RestartResult.Changed);
             if (launchGame && control.GameRunning()) return Abort(RestartResult.GameRunning);
             if (writeCard != null && !await writeCard()) return Abort(RestartResult.RootWriteFailed);
+            beforeOpen?.Invoke(path);
             return reopen ? await Reopen(path, launchGame) : RestartResult.Closed;
         });
 

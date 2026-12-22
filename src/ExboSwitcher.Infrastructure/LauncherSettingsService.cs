@@ -27,9 +27,11 @@ public sealed class LauncherSettingsService(string executable)
         if (JsonNode.Parse(bytes, documentOptions: new() { AllowDuplicateProperties = false }) is not JsonObject data)
             throw new JsonException();
         SetupOption available = 0, configured = 0;
+        bool exitOnGameEnd = false;
         if (data["exit_new"] is JsonValue exit && exit.TryGetValue<int>(out int mode) && mode is >= 0 and <= 2)
         {
             available |= SetupOption.ExitOnGameStart;
+            exitOnGameEnd = mode == 1;
             if (mode == 0) configured |= SetupOption.ExitOnGameStart;
         }
         if (data["tray"] is JsonValue tray && tray.TryGetValue<bool>(out bool minimize))
@@ -37,10 +39,20 @@ public sealed class LauncherSettingsService(string executable)
             available |= SetupOption.DisableTray;
             if (!minimize) configured |= SetupOption.DisableTray;
         }
-        return new(bytes, data, new(available, configured));
+        return new(bytes, data, new(available, configured) { ExitOnGameEnd = exitOnGameEnd });
     }
 
     public SetupState Inspect() => Read().State;
+
+    public void SetTray(bool tray, SetupChanges changes, ILauncherControl launcher) =>
+        Apply(SetupOption.Launcher, SetupState.LauncherOptions(tray), changes, launcher);
+
+    public void SynchronizeTray(SetupChanges changes, ILauncherControl launcher)
+    {
+        var snapshot = Read();
+        Apply(snapshot, SetupOption.Launcher, SetupState.LauncherOptions(snapshot.State.LauncherTray),
+            changes, launcher);
+    }
 
     private void Replace(byte[] expected, byte[] replacement)
     {
@@ -58,11 +70,14 @@ public sealed class LauncherSettingsService(string executable)
     public void Apply(SetupOption selected, SetupChanges changes, ILauncherControl launcher) =>
         Apply(selected, selected, changes, launcher);
 
-    public void Apply(SetupOption mask, SetupOption desired, SetupChanges changes, ILauncherControl launcher)
+    public void Apply(SetupOption mask, SetupOption desired, SetupChanges changes, ILauncherControl launcher) =>
+        Apply(Read(), mask, desired, changes, launcher);
+
+    private void Apply(Snapshot snapshot, SetupOption mask, SetupOption desired, SetupChanges changes, ILauncherControl launcher)
     {
-        var snapshot = Read();
         if ((mask & ~snapshot.State.Available) != 0) throw new IOException("Launcher settings unavailable.");
         var pending = mask & (snapshot.State.Configured ^ desired);
+        if (snapshot.State.ExitOnGameEnd) pending |= mask & SetupOption.ExitOnGameStart;
         if (pending == 0) return;
         var data = snapshot.Data;
         // EXBO modes: 0 = on game start, 1 = on game exit, 2 = never.
@@ -80,7 +95,8 @@ public sealed class LauncherSettingsService(string executable)
             Replace(bytes, snapshot.Bytes);
         });
         var state = Inspect();
-        if ((state.Available & mask) != mask || ((state.Configured ^ desired) & mask) != 0)
+        if ((state.Available & mask) != mask || ((state.Configured ^ desired) & mask) != 0 ||
+            (mask.HasFlag(SetupOption.ExitOnGameStart) && state.ExitOnGameEnd))
             throw new IOException("Launcher settings verification failed.");
     }
 }

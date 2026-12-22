@@ -15,28 +15,32 @@ public sealed partial class MainWindow
         or System.Security.SecurityException or JsonException or InvalidOperationException
         or ArgumentException or System.ComponentModel.Win32Exception or System.Runtime.InteropServices.COMException;
 
+    private static TextBlock SettingHint(string text) => new()
+    {
+        Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12,
+        Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["Muted"],
+        Margin = new Thickness(32, -2, 0, 4)
+    };
+
     private async Task ShowInitialSetup(string? selectedPath)
     {
         var control = (ILauncherControl)launcher;
         string? path = null;
         LauncherSettingsService? settings = null;
-        var available = SetupOption.None;
+        bool available = false;
         try
         {
             path = control.Locate(selectedPath);
             if (path != null)
             {
                 settings = new(path);
-                available = settings.Inspect().Available;
+                available = settings.Inspect().CanSetLauncherTray;
             }
         }
         catch (Exception e) when (SetupError(e)) { }
-        if (tray?.Available == true) available |= SetupOption.CloseToTray;
-        available |= SetupOption.Startup;
 
         var form = FormHost(T("InitialSetup"));
         var panel = new StackPanel { Spacing = 4 };
-        var choices = new Dictionary<SetupOption, CheckBox>();
         TextBlock Label(string key) => new() { Text = T(key), TextWrapping = TextWrapping.Wrap };
         void Group(string key)
         {
@@ -45,62 +49,54 @@ public sealed partial class MainWindow
             title.Margin = new Thickness(0, 10, 0, 2);
             panel.Children.Add(title);
         }
-        void Option(SetupOption option, string key)
+        CheckBox Option(string id, string key, bool enabled, bool selected)
         {
-            var box = new CheckBox { Content = Label(key), IsEnabled = available.HasFlag(option),
-                IsChecked = available.HasFlag(option), HorizontalAlignment = HorizontalAlignment.Stretch };
+            var box = new CheckBox { Content = Label(key), IsEnabled = enabled,
+                IsChecked = enabled && selected, HorizontalAlignment = HorizontalAlignment.Stretch };
             AutomationProperties.SetName(box, T(key));
-            AutomationProperties.SetAutomationId(box, "Setup" + option);
-            choices.Add(option, box);
+            AutomationProperties.SetAutomationId(box, "Setup" + id);
             panel.Children.Add(box);
+            return box;
         }
-        panel.Children.Add(Label("SetupIntro"));
         Group("SetupSwitcher");
-        Option(SetupOption.Startup, "Startup");
-        Option(SetupOption.CloseToTray, "CloseToTray");
-        if (!available.HasFlag(SetupOption.CloseToTray)) panel.Children.Add(Label("TrayFailure"));
+        var startupBox = Option("Startup", "Startup", true, true);
+        var close = Option("CloseToTray", "CloseToTray", tray?.Available == true, true);
+        if (!close.IsEnabled) panel.Children.Add(Label("TrayFailure"));
         Group("SetupLauncher");
-        Option(SetupOption.ExitOnGameStart, "SetupExitGame");
-        Option(SetupOption.DisableTray, "SetupDisableTray");
-        if (!available.HasFlag(SetupOption.Launcher))
-            panel.Children.Add(Label(path == null ? "SetupMissing" : "SetupUnavailable"));
+        var game = Option("AutoLaunchGame", "AutoLaunchGame", true, preferences.AutoLaunchGame);
+        panel.Children.Add(SettingHint(T("SetupGameHint")));
+        var launcherTray = Option("LauncherTray", "CloseToTray", available, false);
+        panel.Children.Add(SettingHint(T("LauncherTrayHint")));
+        if (!available)
+            panel.Children.Add(Label(path != null ? "SetupUnavailable" : selectedPath == null ? "SetupMissing" : "ManualMissing"));
 
-        SetupOption Selected() => choices.Where(pair => pair.Value.IsChecked == true)
-            .Aggregate(SetupOption.None, (mask, pair) => mask | pair.Key);
         void Configure(Button apply, Button cancel)
         {
             apply.Content = T("SetupApply");
             cancel.Content = T("SetupSkip");
-            void Update(object? sender, RoutedEventArgs e) => apply.IsEnabled = Selected() != 0;
-            foreach (var box in choices.Values)
-            {
-                box.Checked += Update;
-                box.Unchecked += Update;
-            }
-            apply.IsEnabled = Selected() != 0;
         }
 
         async Task<bool> Submit()
         {
-            var selected = Selected();
-            var external = selected & SetupOption.Launcher;
+            bool minimize = launcherTray.IsChecked == true;
             busy = true;
             try
             {
-                foreach (var box in choices.Values) box.IsEnabled = false;
+                foreach (var box in panel.Children.OfType<CheckBox>()) box.IsEnabled = false;
                 await sizeWrite;
                 var changes = new SetupChanges();
-                bool update = external != 0 && settings!.Inspect().Changes(external) != 0;
+                bool update = available && settings!.Inspect().NeedsLauncherUpdate(minimize);
                 if (update && !await InitialSetup.PrepareAsync(control, path!,
                     () => Confirm(form.Title, T("SetupConfirmClose"), T("SetupCloseApply")),
                     () => Confirm(form.Title, T("SetupExitManually"), T("SetupRetry")))) return false;
 
                 var next = preferences with { InitialSetupCompleted = true,
-                    CloseToTray = preferences.CloseToTray || selected.HasFlag(SetupOption.CloseToTray) };
+                    AutoLaunchGame = game.IsChecked == true,
+                    CloseToTray = close.IsChecked == true };
                 await changes.ExecuteAsync(async () =>
                 {
-                    if (update) settings!.Apply(external, changes, control);
-                    if (selected.HasFlag(SetupOption.Startup)) startup.EnableForSetup(changes);
+                    if (update) settings!.SetTray(minimize, changes, control);
+                    startup.Set(startupBox.IsChecked == true, changes);
                     if (next != preferences) await preferencesStore.SaveAsync(next);
                     preferences = next;
                 });
@@ -113,12 +109,14 @@ public sealed partial class MainWindow
             }
             finally
             {
-                foreach (var pair in choices) pair.Value.IsEnabled = available.HasFlag(pair.Key);
+                startupBox.IsEnabled = game.IsEnabled = true;
+                close.IsEnabled = tray?.Available == true;
+                launcherTray.IsEnabled = available;
                 busy = false;
             }
         }
 
-        if (await ShowForm(form, panel, 440, configure: Configure, submit: Submit) != FormResult.Primary)
+        if (await ShowForm(form, panel, 510, configure: Configure, submit: Submit, splitButtons: true) != FormResult.Primary)
         {
             busy = true;
             try

@@ -21,7 +21,9 @@
 
 <p align="center"><a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#getting-started">Getting started</a> · <a href="#faq">FAQ</a></p>
 
-<p align="center"><img src="docs/assets/readme/trailer.webp" width="900" alt="SilentFox is added to favorites and selected from the Switcher menu in the Windows system tray. A demo EXBO Launcher window opens showing SilentFox and the Play button."></p>
+<p align="center"><img src="docs/assets/readme/trailer.webp?v=110" width="900" alt="Automatic game launch is enabled during setup. SilentFox is added to favorites and selected from the tray to start STALZONE."></p>
+
+<p align="center"><em>Version 1.1.0 demo. The final illustration represents the game starting.</em></p>
 
 ## Overview
 
@@ -95,29 +97,29 @@ Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protect
 <details>
 <summary>Show two animations and four screenshots</summary>
 
-<p align="center"><img src="docs/assets/readme/compact.webp" width="760" alt="Narrowing the window hides profile details and keeps the list visible"></p>
+<p align="center"><img src="docs/assets/readme/compact.webp?v=110" width="760" alt="Narrowing the window hides profile details and keeps the list visible"></p>
 
 <p align="center"><em>Narrow the window to hide profile details. Double-click a name to switch profiles.</em></p>
 
-<p align="center"><img src="docs/assets/readme/tray.webp" width="396" alt="Favorite profiles in the system tray"></p>
+<p align="center"><img src="docs/assets/readme/tray.webp?v=110" width="396" alt="Favorite profiles in the system tray"></p>
 
 <p align="center"><em>Choose a favorite without opening the main window.</em></p>
 
-<p align="center"><img src="docs/assets/readme/editor.webp" width="398" alt="Changing the RiftWalker color marker to violet and editing the note"></p>
+<p align="center"><img src="docs/assets/readme/editor.webp?v=110" width="398" alt="Changing the RiftWalker color marker to red and editing the note"></p>
 
 <p align="center"><em>Give each profile a name, a color and a note.</em></p>
 
-<p align="center"><img src="docs/assets/readme/import.webp" width="580" alt="Import preview for NightStalker.reg with the profile name and installation folder"></p>
+<p align="center"><img src="docs/assets/readme/import.webp?v=110" width="580" alt="Import preview for NightStalker.reg with the profile name and installation folder"></p>
 
 <p align="center"><em>Check the profile name and installation folder before importing.</em></p>
 
-<p align="center"><img src="docs/assets/readme/setup.webp" width="580" alt="First-run options for Switcher and EXBO Launcher"></p>
+<p align="center"><img src="docs/assets/readme/setup.webp?v=110" width="580" alt="First-run options for Switcher and EXBO Launcher"></p>
 
-<p align="center"><em>First-run setup in 1.0.1. Version 1.1.0 also offers automatic game launch.</em></p>
+<p align="center"><em>Enable automatic game launch during setup to start STALZONE when you select a profile with automatic sign-in.</em></p>
 
-<p align="center"><img src="docs/assets/readme/settings.webp" width="580" alt="Windows startup options and launcher location"></p>
+<p align="center"><img src="docs/assets/readme/settings.webp?v=110" width="580" alt="Game launch, tray behavior and the EXBO Launcher path"></p>
 
-<p align="center"><em>Settings in 1.0.1. Version 1.1.0 groups Switcher and EXBO Launcher options separately.</em></p>
+<p align="center"><em>Expand «Лаунчер игры» to change the launcher path, automatic game launch or tray behavior.</em></p>
 
 </details>
 

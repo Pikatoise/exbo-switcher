@@ -43,7 +43,7 @@ p, ol { color: var(--soft); margin: 0 }
 .actions { margin-top: 36px; gap: 24px; flex-wrap: wrap; font-size: 15px }
 .download { background: var(--accent); color: #101418; font-weight: 600; gap: 8px; padding: 12px 20px; border-radius: 8px }
 .download:hover { background: #88d7f6; color: #101418 }
-.gallery { display: grid; grid-template-columns: repeat(4, 1fr); position: relative; row-gap: 16px }
+.gallery { display: grid; grid-template-columns: 1fr 1fr 1.6fr 1.2fr 1.2fr; position: relative; row-gap: 16px }
 input { position: absolute; opacity: 0; width: 1px; height: 1px }
 label { grid-row: 2; text-align: center; font-size: 15px; color: var(--muted); padding: 12px 0; border-bottom: 2px solid var(--line) }
 input:checked + label { color: var(--ink); border-color: var(--accent); background: #1d2024 }

@@ -21,7 +21,9 @@
 
 <p align="center"><a href="#возможности">Возможности</a> · <a href="#скриншоты">Скриншоты</a> · <a href="#быстрый-старт">Быстрый старт</a> · <a href="#faq">FAQ</a></p>
 
-<p align="center"><img src="docs/assets/readme/trailer.webp" width="900" alt="SilentFox добавляют в избранное и выбирают в меню Switcher в трее Windows. Открывается демоокно EXBO Launcher с аккаунтом SilentFox и кнопкой «Играть»."></p>
+<p align="center"><img src="docs/assets/readme/trailer.webp?v=110" width="900" alt="При первом запуске включают автоматический запуск игры, добавляют SilentFox в избранное и выбирают его в трее для запуска STALZONE."></p>
+
+<p align="center"><em>Демо версии 1.1.0. Финальная заставка иллюстрирует запуск игры.</em></p>
 
 ## О проекте
 
@@ -95,29 +97,29 @@ Switcher хранит данные в `%LOCALAPPDATA%\ExboSwitcher`. Windows DPA
 <details>
 <summary>Показать две анимации и четыре скриншота</summary>
 
-<p align="center"><img src="docs/assets/readme/compact.webp" width="760" alt="При сужении окна карточка профиля скрывается, а список остаётся видимым"></p>
+<p align="center"><img src="docs/assets/readme/compact.webp?v=110" width="760" alt="При сужении окна карточка профиля скрывается, а список остаётся видимым"></p>
 
 <p align="center"><em>Сузьте окно, чтобы скрыть карточку профиля. Для переключения дважды нажмите на имя в списке.</em></p>
 
-<p align="center"><img src="docs/assets/readme/tray.webp" width="396" alt="Избранные профили в трее"></p>
+<p align="center"><img src="docs/assets/readme/tray.webp?v=110" width="396" alt="Избранные профили в трее"></p>
 
 <p align="center"><em>Выберите избранный профиль прямо в трее.</em></p>
 
-<p align="center"><img src="docs/assets/readme/editor.webp" width="398" alt="Смена цвета метки RiftWalker на фиолетовый и редактирование заметки"></p>
+<p align="center"><img src="docs/assets/readme/editor.webp?v=110" width="398" alt="Смена цвета метки RiftWalker на красный и редактирование заметки"></p>
 
 <p align="center"><em>Задайте имя, цвет и заметку для профиля.</em></p>
 
-<p align="center"><img src="docs/assets/readme/import.webp" width="580" alt="Предпросмотр NightStalker.reg с именем профиля и папкой установки"></p>
+<p align="center"><img src="docs/assets/readme/import.webp?v=110" width="580" alt="Предпросмотр NightStalker.reg с именем профиля и папкой установки"></p>
 
 <p align="center"><em>Перед импортом проверьте имя профиля и папку установки.</em></p>
 
-<p align="center"><img src="docs/assets/readme/setup.webp" width="580" alt="Первоначальная настройка Switcher и EXBO Launcher"></p>
+<p align="center"><img src="docs/assets/readme/setup.webp?v=110" width="580" alt="Первоначальная настройка Switcher и EXBO Launcher"></p>
 
-<p align="center"><em>Первоначальная настройка в версии 1.0.1. С версии 1.1.0 здесь также можно включить автоматический запуск игры.</em></p>
+<p align="center"><em>Включите автоматический запуск игры при первой настройке, чтобы запускать STALZONE при выборе профиля с автовходом.</em></p>
 
-<p align="center"><img src="docs/assets/readme/settings.webp" width="580" alt="Автозапуск в Windows и путь к лаунчеру"></p>
+<p align="center"><img src="docs/assets/readme/settings.webp?v=110" width="580" alt="Автоматический запуск игры, сворачивание в трей и путь к EXBO Launcher"></p>
 
-<p align="center"><em>Настройки в версии 1.0.1. С версии 1.1.0 параметры Switcher и EXBO Launcher разделены на две группы.</em></p>
+<p align="center"><em>Раскройте раздел «Лаунчер игры», чтобы изменить путь к EXBO Launcher, автозапуск игры или поведение лаунчера в трее.</em></p>
 
 </details>
 

@@ -13,10 +13,10 @@
   <meta property="og:title" content="EXBO Switcher — менеджер аккаунтов STALZONE для Windows">
   <meta property="og:description" content="Бесплатный менеджер аккаунтов STALZONE (ранее STALCRAFT: X) для EXBO Launcher. Сохраняйте профили на компьютере и переключайтесь между ними из трея Windows.">
   <meta property="og:url" content="https://pikatoise.github.io/exbo-switcher/">
-  <meta property="og:image" content="https://pikatoise.github.io/exbo-switcher/assets/screenshots/profiles.png">
+  <meta property="og:image" content="https://pikatoise.github.io/exbo-switcher/assets/screenshots/profiles.png?v=110">
   <meta property="og:locale" content="ru_RU">
   <link rel="icon" href="mark.svg">
-  <link rel="stylesheet" href="site.css?v=7">
+  <link rel="stylesheet" href="site.css?v=8">
   <script defer src="navigation.js"></script>
   <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -33,7 +33,7 @@
     "price": "0",
     "priceCurrency": "USD"
   },
-  "screenshot": "https://pikatoise.github.io/exbo-switcher/assets/screenshots/profiles.png",
+  "screenshot": "https://pikatoise.github.io/exbo-switcher/assets/screenshots/profiles.png?v=110",
   "downloadUrl": "https://github.com/Pikatoise/exbo-switcher/releases/download/v1.1.0/ExboSwitcher_v1.1.0.zip",
   "license": "https://github.com/Pikatoise/exbo-switcher/blob/main/LICENSE"
 }</script>
@@ -65,26 +65,30 @@
     <div class="gallery">
       <input type="radio" id="demo" name="view" checked>
       <label for="demo">Демо</label>
-      <video class="shot" src="assets/demo.mp4" poster="assets/trailer-poster.webp"
-             aria-label="Выбор SilentFox в трее Windows и запуск EXBO Launcher"
+      <video class="shot" src="assets/demo.mp4?v=110" poster="assets/trailer-poster.webp?v=110"
+             aria-label="При первом запуске включают автоматический запуск игры, добавляют SilentFox в избранное и выбирают его в трее для запуска STALZONE."
              autoplay muted loop playsinline controls></video>
-      <p class="caption">Выберите избранный профиль в трее Windows. EXBO Launcher откроется с этим аккаунтом.
-        <a href="assets/demo.mp4">Открыть демо в полном размере (15 с)</a>
+      <p class="caption">Включите автозапуск игры и выберите в трее профиль с автовходом. Запуск игры показан схематично.
+        <a href="assets/demo.mp4?v=110">Открыть демо в полном размере (18 с)</a>
       </p>
       <input type="radio" id="tray" name="view" >
       <label for="tray">Трей</label>
-      <picture class="shot"><img src="assets/readme/tray.webp" alt="Избранное в трее · EXBO Switcher"></picture>
+      <picture class="shot"><img src="assets/readme/tray.webp?v=110" alt="Избранное в трее · EXBO Switcher"></picture>
       <p class="caption">Отметьте профиль звёздочкой, чтобы запускать его из трея, даже когда EXBO Launcher закрыт.</p>
+      <input type="radio" id="settings" name="view">
+      <label for="settings">Настройки</label>
+      <picture class="shot"><img src="assets/readme/settings.webp?v=110" alt="Автоматический запуск игры, сворачивание в трей и путь к EXBO Launcher"></picture>
+      <p class="caption">В разделе «Лаунчер игры» выберите, запускать ли STALZONE автоматически и оставлять ли EXBO Launcher в трее.</p>
       <input type="radio" id="editor" name="view" >
       <label for="editor">Заметки</label>
       <picture class="shot">
-        <source media="(prefers-reduced-motion: no-preference)" srcset="assets/readme/editor.webp">
-        <img src="assets/editor-poster.webp" alt="Редактор профиля · EXBO Switcher">
+        <source media="(prefers-reduced-motion: no-preference)" srcset="assets/readme/editor.webp?v=110">
+        <img src="assets/editor-poster.webp?v=110" alt="Редактор профиля · EXBO Switcher">
       </picture>
       <p class="caption">Различайте аккаунты с похожими логинами по цвету и заметкам.</p>
       <input type="radio" id="import" name="view" >
       <label for="import">Импорт</label>
-      <picture class="shot"><img src="assets/readme/import.webp" alt="Предпросмотр импорта · EXBO Switcher"></picture>
+      <picture class="shot"><img src="assets/readme/import.webp?v=110" alt="Предпросмотр импорта · EXBO Switcher"></picture>
       <p class="caption">Перетащите файл профиля в окно Switcher, чтобы проверить его перед импортом.</p>
     </div>
   </div>

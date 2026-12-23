@@ -4,6 +4,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using WinRT.Interop;
 
 namespace ExboSwitcher.App;
@@ -220,7 +221,17 @@ public sealed partial class MainWindow
         public PreferencesView(Func<string, string> text)
         {
             Close.Content = text("CloseToTray");
-            Favorites.Content = new TextBlock { Text = text("FavoritesFirst"), TextWrapping = TextWrapping.Wrap };
+            var favoritesLabel = text("FavoritesFirst");
+            Favorites.Content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                Inlines =
+                {
+                    new Run { Text = favoritesLabel },
+                    new Run { Text = "\u00A0★", Foreground = ProfileColorOption.BrushFor(ProfileColor.Blue) }
+                }
+            };
+            AutomationProperties.SetName(Favorites, favoritesLabel);
             Favorites.HorizontalAlignment = HorizontalAlignment.Stretch;
             Pick.Content = text("PickPath");
             AutoPath.Content = text("AutoPath");

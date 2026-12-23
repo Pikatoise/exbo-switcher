@@ -58,7 +58,7 @@
   <data name="ShowCard" xml:space="preserve"><value>Сменить аккаунт вручную</value></data>
   <data name="Exit" xml:space="preserve"><value>Выйти из приложения</value></data>
   <data name="CloseToTray" xml:space="preserve"><value>Сворачивать в трей</value></data>
-  <data name="FavoritesFirst" xml:space="preserve"><value>Сначала избранные (синяя звездочка избранного)</value></data>
+  <data name="FavoritesFirst" xml:space="preserve"><value>Сначала избранные</value></data>
   <data name="BadSettings" xml:space="preserve"><value>Не удалось загрузить настройки. Применены стандартные значения. Файл изменится только при сохранении настроек.</value></data>
   <data name="TrayFailure" xml:space="preserve"><value>Значок трея недоступен. Закрытие окна завершит приложение.</value></data>
   <data name="OpenLauncher" xml:space="preserve"><value>Запустить лаунчер</value></data>

@@ -23,7 +23,7 @@
 
 <p align="center"><img src="docs/assets/readme/trailer.webp?v=111" width="900" alt="Automatic game launch is enabled during setup. SilentFox is added to favorites and selected from the tray to start STALZONE."></p>
 
-<p align="center"><em>Version 1.1.0 demo. The final illustration represents the game starting.</em></p>
+<p align="center"><em>Version 1.1.1 demo. The final illustration represents the game starting.</em></p>
 
 ## Overview
 

@@ -64,7 +64,6 @@
                 <Flyout>
                   <StackPanel Spacing="6">
                     <Button x:Name="RestartButton" Click="RestartClick" HorizontalAlignment="Stretch"/>
-                    <Button x:Name="ImportButton" Click="ImportFiles" HorizontalAlignment="Stretch" IsEnabled="False"/>
                   </StackPanel>
                 </Flyout>
               </Button.Flyout>

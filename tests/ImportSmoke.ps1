@@ -43,9 +43,30 @@ function Start-Demo {
         throw 'Missing isolated demo runtime.'
     }
 }
+function Select-Tab($id) {
+    (Wait-Element $id).GetCurrentPattern([SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Milliseconds 200
+}
+function Find-Controls($id) {
+    $main.FindAll([TreeScope]::Descendants, [PropertyCondition]::new([AutomationElement]::AutomationIdProperty, $id))
+}
+function Answer-Update($id) {
+    $buttons = @(Find-Controls $id)
+    $active = @($buttons | Where-Object { $_.Current.IsEnabled })
+    if ($buttons.Count -ne 2 -or $active.Count -ne 1) { throw 'Missing modal update confirmation.' }
+    $active[0].GetCurrentPattern([InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 500
+}
 function Open-Import([string[]]$files) {
-    Invoke-Button MoreButton
-    Invoke-Button ImportButton
+    Invoke-Button AddButton
+    $before = (Wait-Element CloseButton).Current.BoundingRectangle
+    Select-Tab ImportTab
+    $after = (Wait-Element CloseButton).Current.BoundingRectangle
+    if (!$before.Equals($after)) { throw 'Tab change moved the footer.' }
+    Add-Files $files
+}
+function Add-Files([string[]]$files) {
+    Invoke-Button PickFiles
     $picker = Wait-Element '#32770' $main ([AutomationElement]::ClassNameProperty)
     Start-Sleep -Milliseconds 500
     $edit = $picker.FindAll([TreeScope]::Descendants, [PropertyCondition]::new(
@@ -59,7 +80,7 @@ function Open-Import([string[]]$files) {
         throw 'Could not set file selection.'
     }
     [void][ImportPicker]::PostMessageW($open.Current.NativeWindowHandle, 0xF5, 0, 0)
-    $null = Wait-Element CloseButton
+    $null = Wait-Element PickFiles
     if ($main.Current.IsEnabled) { throw 'Preview did not disable its owner.' }
 }
 function Get-Field($id, $expected) {
@@ -189,6 +210,7 @@ function New-RegistryFixture($name, $auto) {
 }
 $previous = $env:EXBO_DEMO_SESSION
 $env:EXBO_DEMO_SESSION = [guid]::NewGuid().ToString('N')
+$demoKey = "HKCU:\Software\ExboSwitcherDemo\$env:EXBO_DEMO_SESSION"
 $demoRoot = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'ExboSwitcher\Demo'))
 $folder = Join-Path $demoRoot $env:EXBO_DEMO_SESSION
 $app = $null
@@ -203,11 +225,33 @@ try {
     Start-Demo
     if ($DragDrop) { Test-FileDrop }
     Open-Import 'DemoTester.reg'
-    $null = Get-Field ImportName DemoTester
+    (Get-Field ImportName DemoTester).SetValue('Edited')
+    Add-Files @('DemoTester.reg','DemoGuest.reg')
+    if (@(Find-Controls ImportCheck).Count -ne 2) { throw 'Repeated file selection did not merge paths.' }
+    Select-Tab RegistryTab
+    if ((Find-Controls PrimaryButton).Current.IsEnabled) { throw 'Import selection enabled an empty registry.' }
+    Select-Tab ImportTab
+    $null = Get-Field ImportName Edited
+    Invoke-Button RemoveFile
+    $null = Get-Field ImportName DemoGuest
+    (Get-Field ImportName DemoGuest).SetValue('RiftWalker')
+    $null = Wait-Element NameConflict
+    if ((Find-Controls ImportCheck).Current.IsEnabled) { throw 'Name conflict allows selection.' }
+    (Get-Field ImportName RiftWalker).SetValue('DemoGuest')
+    (Wait-Element ImportCheck).GetCurrentPattern([TogglePattern]::Pattern).Toggle()
+    $null = Wait-Element PrimaryButton
+    Invoke-Button ClearFiles
+    if ((Find-Controls PrimaryButton).Current.IsEnabled) { throw 'Cleared list allows import.' }
     $cancel = (Wait-Element CloseButton).Current.BoundingRectangle
-    $create = (Wait-Element PrimaryButton).Current.BoundingRectangle
+    $create = (Find-Controls PrimaryButton).Current.BoundingRectangle
     if ($cancel.Right + 50 -gt $create.Left) { throw 'Import buttons are not separated.' }
     Invoke-Button CloseButton
+    $key = "$demoKey\Software\EXBO"
+    $null = New-Item -Path $key -Force
+    Set-ItemProperty -LiteralPath $key -Name root -Value 'C:\Demo\Games'
+    Set-ItemProperty -LiteralPath $key -Name EXBO_LOGIN -Value 'RegistryDemo'
+    Set-ItemProperty -LiteralPath $key -Name EXBO_SESSION -Value 'demo-registry'
+    Set-ItemProperty -LiteralPath $key -Name EXBO_AUTO_AUTH -Value 'true'
     Open-Import 'DemoTester.reg'
     (Get-Field ImportName DemoTester).SetValue('Imported')
     (Get-Field ImportRoot 'C:\Users\Demo\AppData\Roaming\EXBO').SetValue('D:\Games\Imported')
@@ -215,10 +259,34 @@ try {
     Invoke-Button PrimaryButton
     Assert-Profile Imported
     Write-Output 'Single import, cancellation and preview edits passed.'
+    Open-Import 'DemoGuest.reg'
+    $null = Get-Field ImportName DemoGuest
+    Select-Tab RegistryTab
+    $null = Get-Field CardName RegistryDemo
+    Invoke-Button PrimaryButton
+    Assert-Profile RegistryDemo
+    Invoke-Button AddButton
+    if ((Find-Controls PrimaryButton).Current.IsEnabled) { throw 'Duplicate registry profile allows saving.' }
+    Invoke-Button CloseButton
+    Write-Output 'Independent tab actions and registry duplicate prevention passed.'
+    Set-ItemProperty -LiteralPath $key -Name EXBO_SESSION -Value 'demo-registry-changed'
+    Invoke-Button AddButton
+    Invoke-Button PrimaryButton
+    Answer-Update CloseButton
+    Invoke-Button PrimaryButton
+    Answer-Update PrimaryButton
+    Invoke-Button AddButton
+    if ((Find-Controls PrimaryButton).Current.IsEnabled) { throw 'Registry update did not save the changed ID.' }
+    Invoke-Button CloseButton
+    Write-Output 'Partial registry match, cancellation and confirmed update passed.'
     Open-Import @('DemoTester.reg','broken.reg','DemoGuest.reg')
     $null = Wait-Element DuplicateCard
     $null = Wait-Element ImportHeader
     $null = Get-Field ImportName DemoGuest
+    $checks = @(Find-Controls ImportCheck)
+    if ($checks.Count -ne 3 -or @($checks | Where-Object { !$_.Current.IsEnabled }).Count -ne 2) {
+        throw 'Expected two disabled import rows.'
+    }
     Invoke-Button PrimaryButton
     Assert-Profile DemoGuest
     Write-Output 'Batch import with duplicate and damaged files passed.'
@@ -226,8 +294,9 @@ try {
     Start-Demo
     Assert-Profile Imported
     Assert-Profile DemoGuest
+    Assert-Profile RegistryDemo
     Close-Demo
-    Write-Output 'Both profiles survived restart.'
+    Write-Output 'All profiles survived restart.'
 } finally {
     $env:EXBO_DEMO_SESSION = $previous
     if ($app -and !$app.HasExited) {
@@ -235,6 +304,7 @@ try {
         if (!$app.WaitForExit(3000)) { $app.Kill(); $app.WaitForExit() }
     }
     if ($created) {
+        if (Test-Path -LiteralPath $demoKey) { Remove-Item -LiteralPath $demoKey -Recurse -Force }
         $resolved = (Resolve-Path -LiteralPath $folder).Path
         if ((Split-Path $resolved) -ne $demoRoot -or (Split-Path $resolved -Leaf) -notmatch '^[a-f0-9]{32}$') {
             throw 'Unexpected demo folder.'

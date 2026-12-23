@@ -1,10 +1,7 @@
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using ExboSwitcher.Core;
-using ExboSwitcher.Infrastructure;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Controls;
 
 namespace ExboSwitcher.App;
 
@@ -19,7 +16,7 @@ public sealed partial class MainWindow
         static bool Supported(string path) =>
             ImportExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase) && !Directory.Exists(path);
         void Highlight(bool active) => DropHighlight.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
-        void Receive(string[] paths) => DispatcherQueue.TryEnqueue(async () => await ImportAsync(paths));
+        void Receive(string[] paths) => DispatcherQueue.TryEnqueue(async () => await ShowAddProfile(paths));
 
         var target = new FileDropTarget(Supported, () => CanImport, Highlight, Receive);
         target.Attach(this);
@@ -67,123 +64,6 @@ public sealed partial class MainWindow
                 deferral.Complete();
             }
         }
-    }
-
-    private async Task<string[]> PickImportPaths()
-    {
-        var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(AppWindow.Id);
-        foreach (var extension in ImportExtensions) picker.FileTypeFilter.Add(extension);
-        var files = await picker.PickMultipleFilesAsync();
-        return files?.Select(file => file.Path).ToArray() ?? [];
-    }
-
-    private async void ImportFiles(object sender, RoutedEventArgs args) => await ImportAsync();
-
-    private async Task ImportAsync(string[]? drop = null)
-    {
-        if (!CanImport) return;
-        MoreButton.Flyout.Hide();
-        busy = true;
-        ImportCard[] cards;
-        string errorKey = drop is null ? "ImportPickerError" : "DropError";
-        try
-        {
-            var paths = drop ?? await PickImportPaths();
-            if (paths.Length == 0) return;
-            var results = new List<(string File, ImportInspection Inspection)>();
-            ImportButton.IsEnabled = false;
-            foreach (var path in paths)
-            {
-                ImportButton.Content = $"{T("Checking")} {results.Count + 1}/{paths.Length}";
-                results.Add((Path.GetFileName(path), await importer.InspectAsync(path)));
-            }
-            errorKey = "ImportPreviewError";
-            cards = await Preview(results);
-        }
-        catch (OperationCanceledException) { return; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
-            or NotSupportedException or System.Runtime.InteropServices.COMException)
-        {
-            await Notice(T("Import"), T(errorKey));
-            return;
-        }
-        finally
-        {
-            ImportButton.Content = T("ImportAction");
-            ImportButton.IsEnabled = AddButton.IsEnabled;
-            busy = false;
-        }
-        if (cards.Length == 0) return;
-        await Run(() => service.ImportCardsAsync(cards), adding: true);
-    }
-
-    private async Task<ImportCard[]> Preview(List<(string File, ImportInspection Inspection)> results)
-    {
-        var list = new StackPanel { Spacing = 10 };
-        var panel = new StackPanel { Spacing = 10 };
-        panel.Children.Add(list);
-        var summary = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        panel.Children.Add(summary);
-        Button? create = null;
-        var fields = new List<(CheckBox Enabled, TextBox Name, TextBox Root, EbxoCard Card)>();
-        var storedIds = service.Profiles.Select(p => p.Card.Id).ToHashSet(StringComparer.Ordinal);
-        var seenIds = new HashSet<string>(StringComparer.Ordinal);
-        ImportCard[] SelectedCards() => fields.Where(f => f.Enabled.IsChecked == true)
-            .Select(f => new ImportCard(f.Name.Text.Trim(), null, f.Root.Text, f.Card)).ToArray();
-
-        void Validate()
-        {
-            var cards = SelectedCards();
-            var existing = service.Profiles.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            bool repeatedId = cards.Any(c => !ids.Add(c.Card.Id));
-            bool invalidRoot = cards.Any(c => !InstallationRoot.IsValid(c.EbxoRoot));
-            bool valid = !repeatedId && !invalidRoot && cards.All(c => c.Name.Length > 0 && existing.Add(c.Name));
-            if (create != null) create.IsEnabled = valid && cards.Length > 0;
-            summary.Text = repeatedId ? T("DuplicateCard") :
-                invalidRoot ? T("InvalidRoot") :
-                valid ? $"{T("Selected")} {cards.Length} / {results.Count}" : T("NameConflict");
-        }
-        for (int index = 0; index < results.Count; index++)
-        {
-            var row = results[index];
-            string caption = $"{index + 1}. {row.File}";
-            if (row.Inspection is not { Status: ImportStatus.Valid, Card: { } card, EbxoRoot: { } root } ||
-                storedIds.Contains(card.Id))
-            {
-                string key = row.Inspection.Status == ImportStatus.Valid ? "DuplicateCard" : "Import" + row.Inspection.Status;
-                var error = new TextBlock { Text = caption + " — " + T(key), TextWrapping = TextWrapping.Wrap };
-                AutomationProperties.SetAutomationId(error, key);
-                list.Children.Add(error);
-                continue;
-            }
-            caption += "\n" + T(card.Reusable ? "ImportAutoLoginOn" : "ImportAutoLoginOff");
-            bool first = seenIds.Add(card.Id);
-            var enabled = new CheckBox { Content = new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap },
-                IsChecked = first, MaxWidth = 350 };
-            var name = new TextBox { Text = card.Name, MaxLength = 80, PlaceholderText = T("Name"), IsEnabled = first };
-            var path = new TextBox { Text = root, Header = T("ImportRoot"), MaxLength = 1024, IsEnabled = first };
-            AutomationProperties.SetAutomationId(name, "ImportName");
-            AutomationProperties.SetAutomationId(path, "ImportRoot");
-            fields.Add((enabled, name, path, card));
-            list.Children.Add(enabled);
-            list.Children.Add(name);
-            list.Children.Add(path);
-            enabled.Click += (_, _) =>
-            {
-                name.IsEnabled = path.IsEnabled = enabled.IsChecked == true;
-                Validate();
-            };
-            name.TextChanged += (_, _) => Validate();
-            path.TextChanged += (_, _) => Validate();
-        }
-        var result = await ShowForm(FormHost(T("Import")), panel, 540, splitButtons: true, configure: (primary, _) =>
-        {
-            create = primary;
-            primary.Content = T("CreateCards");
-            Validate();
-        });
-        return result == FormResult.Primary ? SelectedCards() : [];
     }
 
     private async void UseSelected(object sender, RoutedEventArgs args)

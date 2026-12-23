@@ -73,9 +73,14 @@
   <data name="PickPath" xml:space="preserve"><value>Выбрать файл</value></data>
   <data name="InvalidPath" xml:space="preserve"><value>Выберите локальный файл ExboLauncher.exe.</value></data>
   <data name="SwitchInfo" xml:space="preserve"><value>Приложение применит настройки профиля и перезапустит лаунчер. После входа вернитесь в EXBO Switcher. Если сеанс изменится, а логин останется прежним, приложение автоматически обновит сеанс, путь установки и настройку автовхода.</value></data>
-  <data name="Import" xml:space="preserve"><value>Импорт профиля</value></data>
-  <data name="ImportAction" xml:space="preserve"><value>Импорт профиля (.reg/.exrg)</value></data>
-  <data name="DropError" xml:space="preserve"><value>Не удалось получить файлы. Попробуйте выбрать их через меню импорта.</value></data>
+  <data name="RegistryTab" xml:space="preserve"><value>Реестр</value></data>
+  <data name="ImportTab" xml:space="preserve"><value>Импорт .reg/.exrg</value></data>
+  <data name="AddAction" xml:space="preserve"><value>Добавить</value></data>
+  <data name="ImportAction" xml:space="preserve"><value>Импортировать</value></data>
+  <data name="PickFiles" xml:space="preserve"><value>Выбрать файлы</value></data>
+  <data name="ClearFiles" xml:space="preserve"><value>Очистить всё</value></data>
+  <data name="RemoveFile" xml:space="preserve"><value>Убрать файл {0}</value></data>
+  <data name="ImportHint" xml:space="preserve"><value>Выберите один или несколько файлов .reg или .exrg. В список можно добавлять файлы по очереди.</value></data>
   <data name="Export" xml:space="preserve"><value>Экспортировать</value></data>
   <data name="ExportTitle" xml:space="preserve"><value>Экспортировать профиль</value></data>
   <data name="ExportWarning" xml:space="preserve"><value>Файл .exrg зашифрован, но любой пользователь EXBO Switcher сможет импортировать его без пароля и получить доступ к аккаунту. Передавайте файл только тем, кому доверяете.</value></data>
@@ -105,7 +110,6 @@
   <data name="ImportIncomplete" xml:space="preserve"><value>Не хватает обязательных параметров.</value></data>
   <data name="NameConflict" xml:space="preserve"><value>Введите уникальное название для каждой выбранной карточки.</value></data>
   <data name="Selected" xml:space="preserve"><value>Выбрано</value></data>
-  <data name="CreateCards" xml:space="preserve"><value>Создать</value></data>
   <data name="SignIn" xml:space="preserve"><value>Войти</value></data>
   <data name="ManualShort" xml:space="preserve"><value>Авторизоваться и обновить сессию</value></data>
   <data name="RefreshSessionHint" xml:space="preserve"><value>Используйте, если срок действия сессии истёк или вы хотите повторно войти в аккаунт.</value></data>

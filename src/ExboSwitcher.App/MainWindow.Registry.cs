@@ -71,7 +71,7 @@ public sealed partial class MainWindow
                 return;
             }
         }
-        if (RegistryProfileId() == null) await Editor(null, automatic: true);
+        if (RegistryProfileId() == null) await OfferRegistryProfile();
     }
 
     private async Task<bool> RegistryUnchanged((string Root, EbxoCard Card) expected)

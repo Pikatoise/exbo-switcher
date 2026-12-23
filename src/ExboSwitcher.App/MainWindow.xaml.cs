@@ -98,7 +98,6 @@ public sealed partial class MainWindow : Window
             TextAlignment = TextAlignment.Center };
         ToolTipService.SetToolTip(ManualButton, T("RefreshSessionHint"));
         RestartButton.Content = T("Restart");
-        ImportButton.Content = T("ImportAction");
         NoteLabel.Text = T("Note");
         Status.Text = T("Local");
         Retry.Content = T("Retry");
@@ -160,7 +159,7 @@ public sealed partial class MainWindow : Window
             }
             if (result == Result.Success)
             {
-                ImportButton.IsEnabled = AddButton.IsEnabled = Search.IsEnabled = Profiles.IsEnabled = true;
+                AddButton.IsEnabled = Search.IsEnabled = Profiles.IsEnabled = true;
                 Retry.Visibility = Visibility.Collapsed;
                 session.Refresh();
                 if (selectActive && AppWindow.IsVisible && !minimized) selectId = RegistryProfileId();
@@ -179,7 +178,7 @@ public sealed partial class MainWindow : Window
             if (loading || result is Result.Conflict or Result.Missing)
             {
                 BringForward();
-                ImportButton.IsEnabled = AddButton.IsEnabled = Search.IsEnabled = Profiles.IsEnabled = false;
+                AddButton.IsEnabled = Search.IsEnabled = Profiles.IsEnabled = false;
                 catalog.Clear();
                 Details.Visibility = Visibility.Collapsed;
                 EmptyPanel.Visibility = Retry.Visibility = Visibility.Visible;
@@ -259,7 +258,7 @@ public sealed partial class MainWindow : Window
             await Run(() => service.DeleteAsync(item.Id));
     }
 
-    private async void Add(object sender, RoutedEventArgs e) => await Editor(null);
+    private async void Add(object sender, RoutedEventArgs e) => await ShowAddProfile();
     private async void Edit(object sender, RoutedEventArgs e) => await Editor(SelectedProfile);
     private async void UseRow(object sender, DoubleTappedRoutedEventArgs e)
     {
@@ -279,49 +278,59 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private async Task Editor(Profile? item, bool automatic = false)
+    private static string UpdateMessageKey(RegistryMatch match, bool automatic) => match switch
     {
-        if (busy || dialogOpen) return;
-        (string Root, EbxoCard Card)? source = item != null
-            ? (item.EbxoRoot, item.Card)
-            : automatic ? session.Snapshot : ebxo.ReadSettings();
-        if (source is not { } settings)
+        RegistryMatch.ByName => automatic ? "ChangedProfileBody" : "UpdateByName",
+        RegistryMatch.ById => "UpdateById",
+        RegistryMatch.Split => "UpdateSplit",
+        _ => throw new InvalidOperationException()
+    };
+
+    private async Task OfferRegistryProfile()
+    {
+        if (busy || dialogOpen || session.Snapshot is not { } settings || preferences.IsIgnored(settings.Card.Id)) return;
+        var (match, target, card) = service.MatchRegistryCard(settings.Card);
+        if (match == RegistryMatch.Duplicate) return;
+        if (target != null)
         {
-            if (!automatic) await Notice(T("Error"), T("RegistryReadError"));
+            var body = string.Format(T(UpdateMessageKey(match, true)), target.Name, settings.Card.Name);
+            if (await Offer(card, body) && await RegistryUnchanged(settings))
+                await UpdateRegistryProfile(target, settings.Root, card);
             return;
         }
-        if (item == null)
-        {
-            var (match, target, card) = service.MatchRegistryCard(settings.Card);
-            if (match == RegistryMatch.Duplicate)
-            {
-                if (!automatic) await Notice(T("Add"), string.Format(T("ProfileExists"), target!.Name));
-                return;
-            }
-            if (automatic && preferences.IsIgnored(settings.Card.Id)) return;
-            if (target == null && automatic && !await Offer(settings.Card)) return;
-            if (target != null)
-            {
-                var message = T(match switch
-                {
-                    RegistryMatch.ByName => automatic ? "ChangedProfileBody" : "UpdateByName",
-                    RegistryMatch.ById => "UpdateById",
-                    RegistryMatch.Split => "UpdateSplit",
-                    _ => throw new InvalidOperationException()
-                });
-                var body = string.Format(message, target.Name, settings.Card.Name);
-                bool confirmed = automatic
-                    ? await Offer(card, body)
-                    : await Confirm(T("UpdateProfile"), body, T("Update"));
-                if (confirmed && await RegistryUnchanged(settings))
-                {
-                    if (await Run(() => service.SaveCardAsync(target, settings.Root, card), selectId: target.Id))
-                        await SetIgnored(card.Id, false);
-                }
-                return;
-            }
-        }
+        if (await Offer(settings.Card)) await Editor(null, settings);
+    }
+
+    private async Task<bool> UpdateRegistryProfile(Profile target, string root, EbxoCard card)
+    {
+        if (!await Run(() => service.SaveCardAsync(target, root, card), selectId: target.Id)) return false;
+        await SetIgnored(card.Id, false);
+        return true;
+    }
+
+    private async Task Editor(Profile? item, (string Root, EbxoCard Card)? detected = null)
+    {
+        if (busy || dialogOpen) return;
+        if (item != null) detected = (item.EbxoRoot, item.Card);
+        if (detected is not { } settings) return;
         var editor = new ProfileEditorViewModel(service, item, settings.Root, settings.Card);
+        var (fields, name, read) = EditorFields(editor);
+        var form = FormHost(T(item is null ? "Add" : "Edit"));
+        if (await ShowForm(form, fields, null, name, compactWidth: 260) != FormResult.Primary) return;
+        if (item == null && !await RegistryUnchanged(settings)) return;
+        read();
+        if (editor.HasChanges) await SaveEditor(editor, settings.Card.Id);
+    }
+
+    private async Task<bool> SaveEditor(ProfileEditorViewModel editor, string cardId)
+    {
+        if (!await Run(editor.SaveAsync, adding: editor.IsNew)) return false;
+        if (editor.IsNew) await SetIgnored(cardId, false);
+        return true;
+    }
+
+    private (StackPanel Fields, TextBox Name, Action Read) EditorFields(ProfileEditorViewModel editor)
+    {
         var name = new TextBox { Header = T("Name"), MaxLength = 80, Text = editor.Name, IsReadOnly = editor.IsNew };
         AutomationProperties.SetAutomationId(name, "CardName");
         var autoLogin = new CheckBox { Content = T("AutoLogin"), IsChecked = editor.Reusable };
@@ -333,17 +342,13 @@ public sealed partial class MainWindow : Window
             color.Items.Add(new ProfileColorOption(value, T(value.ToString())));
         color.SelectedIndex = (int)editor.Color;
         var fields = new StackPanel { Spacing = 10, Children = { name, color, note } };
-        if (item == null) fields.Children.Insert(1, autoLogin);
-        var form = FormHost(T(item is null ? "Add" : "Edit"));
-        if (await ShowForm(form, fields, null, name, compactWidth: 260) != FormResult.Primary) return;
-        if (item == null && !await RegistryUnchanged(settings)) return;
-        editor.Name = name.Text;
-        editor.Note = note.Text;
-        editor.Color = (ProfileColor)color.SelectedIndex;
-        editor.Reusable = autoLogin.IsChecked == true;
-        if (!editor.HasChanges) return;
-        bool saved = await Run(editor.SaveAsync, adding: editor.IsNew);
-        if (saved && editor.IsNew)
-            await SetIgnored(settings.Card.Id, false);
+        if (editor.IsNew) fields.Children.Insert(1, autoLogin);
+        return (fields, name, () =>
+        {
+            editor.Name = name.Text;
+            editor.Note = note.Text;
+            editor.Color = (ProfileColor)color.SelectedIndex;
+            editor.Reusable = autoLogin.IsChecked == true;
+        });
     }
 }

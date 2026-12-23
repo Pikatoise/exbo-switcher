@@ -326,6 +326,10 @@ if ($SyntheticDesktop) {
         [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::NameProperty, $expected))
     if (!$message) { throw "Missing duplicate message: $expected" }
+    $primary = $main.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'PrimaryButton'))
+    if (!$primary -or $primary.Current.IsEnabled) { throw 'Duplicate registry profile allows saving.' }
     Write-Output 'Named duplicate notification passed'
 }
 Invoke-Control CloseButton -Owned

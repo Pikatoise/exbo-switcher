@@ -19,6 +19,11 @@ public sealed partial class MainWindow
     {
         public Action? Cancel { get; set; }
         public readonly ScrollViewer Scroll = new();
+        public readonly Grid ContentArea = new()
+        {
+            RowDefinitions = { new RowDefinition { Height = GridLength.Auto },
+                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) } }
+        };
         public readonly Button Primary = new() {
             Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 71, 33, 42)) };
         public readonly Button CloseButton = new();
@@ -37,13 +42,15 @@ public sealed partial class MainWindow
                 ColumnSpacing = 10, Children = { Primary, CloseButton }
             };
             Grid.SetRow(buttons, 1);
+            Grid.SetRow(Scroll, 1);
+            ContentArea.Children.Add(Scroll);
             Body = new Grid
             {
                 RowSpacing = 16,
                 Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 31, 31, 35)),
                 RowDefinitions = { new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
                     new RowDefinition { Height = GridLength.Auto } },
-                Children = { Scroll, buttons }
+                Children = { ContentArea, buttons }
             };
             var header = new Grid
             {
@@ -194,7 +201,8 @@ public sealed partial class MainWindow
 
     private async Task<FormResult> ShowForm(FormWindow form, FrameworkElement fields, int? height, TextBox? name = null,
         Action<Button, Button>? configure = null, Func<Task<bool>>? submit = null, Button? secondary = null,
-        int? compactWidth = null, bool splitButtons = false)
+        int? compactWidth = null, bool splitButtons = false, FrameworkElement? header = null,
+        Func<bool>? canSubmit = null)
     {
         var parent = formWindow;
         var ownerWindow = parent ?? this;
@@ -218,6 +226,7 @@ public sealed partial class MainWindow
             save.IsEnabled = !string.IsNullOrWhiteSpace(name.Text);
         }
         form.Scroll.Content = fields;
+        if (header != null) form.ContentArea.Children.Add(header);
         form.Scroll.ChangeView(null, 0, null, true);
         var dismiss = new TaskCompletionSource<FormResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         void Alternative(object sender, RoutedEventArgs args) => dismiss.TrySetResult(FormResult.Secondary);
@@ -225,9 +234,10 @@ public sealed partial class MainWindow
         bool submitting = false;
         async void Save(object sender, RoutedEventArgs args)
         {
-            if (submitting || dismiss.Task.IsCompleted) return;
+            if (submitting || dismiss.Task.IsCompleted || canSubmit?.Invoke() == false) return;
             submitting = true;
             fields.IsHitTestVisible = false;
+            if (header != null) header.IsHitTestVisible = false;
             save.IsEnabled = cancel.IsEnabled = false;
             try
             {
@@ -239,7 +249,9 @@ public sealed partial class MainWindow
                 if (!dismiss.Task.IsCompleted)
                 {
                     fields.IsHitTestVisible = true;
-                    save.IsEnabled = cancel.IsEnabled = true;
+                    if (header != null) header.IsHitTestVisible = true;
+                    cancel.IsEnabled = true;
+                    save.IsEnabled = canSubmit?.Invoke() ?? true;
                 }
             }
         }
@@ -333,6 +345,7 @@ public sealed partial class MainWindow
         finally
         {
             form.Cancel = null;
+            if (header != null) form.ContentArea.Children.Remove(header);
             if (secondary != null) secondary.Click -= Alternative;
             if (name != null) name.TextChanged -= Validate;
             save.Click -= Save;

@@ -1,6 +1,7 @@
 /examples/
 /PLAN.md
 /AGENTS.md
+/build/NewRelease.md
 /.agents/
 *.reg
 *.dat

@@ -21,7 +21,7 @@
 
 <p align="center"><a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#getting-started">Getting started</a> · <a href="#faq">FAQ</a></p>
 
-<p align="center"><img src="docs/assets/readme/trailer.webp?v=110" width="900" alt="Automatic game launch is enabled during setup. SilentFox is added to favorites and selected from the tray to start STALZONE."></p>
+<p align="center"><img src="docs/assets/readme/trailer.webp?v=111" width="900" alt="Automatic game launch is enabled during setup. SilentFox is added to favorites and selected from the tray to start STALZONE."></p>
 
 <p align="center"><em>Version 1.1.0 demo. The final illustration represents the game starting.</em></p>
 
@@ -70,8 +70,8 @@ We sampled the Windows working set (`WorkingSet64`) of both processes on the sam
 ## Features
 
 - **Search and sort.** Find profiles by name and pin favorites to the top of the list.
-- **Refresh a session** by signing in manually and returning to Switcher with the same account.
-- **Preview imports.** Drag one or more encrypted `.exrg` files or compatible `.reg` files onto the main window to review the profiles before importing.
+- **Refresh a session.** Click **Авторизоваться и обновить сессию**, sign in to the same account and return to Switcher.
+- **Add profiles.** Open **Добавить профиль** and choose **Реестр** for the current launcher account or **Импорт .reg/.exrg** for files. You can also drop files onto the main window, add more or remove individual files before importing.
 - **Keep Switcher handy** with a compact list view, optional startup at Windows sign-in and close-to-tray behavior.
 
 ## Tech stack
@@ -97,7 +97,7 @@ Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protect
 <details>
 <summary>Show two animations and four screenshots</summary>
 
-<p align="center"><img src="docs/assets/readme/compact.webp?v=110" width="760" alt="Narrowing the window hides profile details and keeps the list visible"></p>
+<p align="center"><img src="docs/assets/readme/compact.webp?v=111" width="760" alt="Narrowing the window hides profile details and keeps the list visible"></p>
 
 <p align="center"><em>Narrow the window to hide profile details. Double-click a name to switch profiles.</em></p>
 
@@ -109,7 +109,7 @@ Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protect
 
 <p align="center"><em>Give each profile a name, a color and a note.</em></p>
 
-<p align="center"><img src="docs/assets/readme/import.webp?v=110" width="580" alt="Import preview for NightStalker.reg with the profile name and installation folder"></p>
+<p align="center"><img src="docs/assets/readme/import.webp?v=111" width="580" alt="Import tab with NightStalker.reg selected"></p>
 
 <p align="center"><em>Check the profile name and installation folder before importing.</em></p>
 
@@ -133,7 +133,7 @@ Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protect
 1. Download `ExboSwitcher_v1.1.0.zip` using the button above. Extract all six files into one folder and run `ExboSwitcher.exe`.
 2. If prompted, install Windows App Runtime 2 (x64). The download requires an internet connection.
 3. Review the startup and tray options. Apply your choices or skip setup. If Switcher cannot find the launcher, open the gear menu and select `ExboLauncher.exe`.
-4. Sign in to EXBO Launcher. Return to Switcher and accept the prompt to save the profile, or click **Добавить профиль** (Add profile).
+4. Sign in to EXBO Launcher. Return to Switcher and accept the prompt to save the profile, or click **Добавить профиль** (Add profile) and save the profile on the «Реестр» tab.
 5. Repeat for your other accounts. Select a saved profile and click **Войти** (Sign in) to open the launcher with that profile.
 
 </details>

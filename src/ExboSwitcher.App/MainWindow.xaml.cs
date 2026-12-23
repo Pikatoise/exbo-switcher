@@ -96,6 +96,7 @@ public sealed partial class MainWindow : Window
         SwitchButton.Content = T("ApplyRoot");
         ManualButton.Content = new TextBlock { Text = T("ManualShort"), TextWrapping = TextWrapping.Wrap,
             TextAlignment = TextAlignment.Center };
+        ToolTipService.SetToolTip(ManualButton, T("RefreshSessionHint"));
         RestartButton.Content = T("Restart");
         ImportButton.Content = T("ImportAction");
         NoteLabel.Text = T("Note");

@@ -189,7 +189,7 @@ public sealed partial class MainWindow
     private async void UseSelected(object sender, RoutedEventArgs args)
     {
         if (busy || dialogOpen || SelectedProfile is not { } profile) return;
-        if (await Confirm(T("ManualSwitch"), profile.Name + "\n\n" + T("SwitchInfo"), T("OpenLauncher")))
+        if (await Confirm(T("ManualShort"), profile.Name + "\n\n" + T("SwitchInfo"), T("OpenLauncher")))
             await ApplyProfile(profile, manual: true);
     }
 

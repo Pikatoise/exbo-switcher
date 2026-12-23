@@ -1,6 +1,7 @@
 /examples/
 /PLAN.md
 /AGENTS.md
+/.agents/
 *.reg
 *.dat
 *.bak

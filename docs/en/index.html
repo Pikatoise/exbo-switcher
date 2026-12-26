@@ -109,12 +109,12 @@
     </div>
   </section>
   <section id="start">
-    <h2>Get started</h2>
+    <h2>How to install EXBO Switcher and add an account</h2>
     <div>
       <p>You need EXBO Launcher and Windows 10 (build 19041 or later) or Windows 11 on x64. The app interface is in Russian.</p>
       <ol>
         <li>Extract all six files to one folder. Run <code>ExboSwitcher.exe</code>. Install Windows App Runtime 2 (x64) if prompted.</li>
-        <li>Sign in to EXBO Launcher. Return to Switcher and click «Добавить профиль» (Add profile) and save the profile on the «Реестр» tab. Repeat for each account.</li>
+        <li>Sign in to EXBO Launcher. In Switcher, click «Добавить профиль» (Add profile), open the «Реестр» (Registry) tab and save the profile. Repeat for each account.</li>
         <li>Double-click a profile to sign in. Select the star on its profile page to add it to the tray menu.</li>
       </ol>
     </div>
@@ -123,7 +123,7 @@
     <h2>Your data</h2>
     <div>
       <p>Profiles stay on your PC. Switcher protects them with Windows DPAPI under your Windows account and collects no telemetry.</p>
-      <p>To move a profile to your own laptop, export it as an encrypted <code>.exrg</code> file on your PC and import it in Switcher on the laptop.</p>
+      <p>To transfer a profile to another PC, export it as an encrypted <code>.exrg</code> file. On your other PC, open EXBO Switcher, click «Добавить профиль» (Add profile) and select «Импорт .reg/.exrg» (Import .reg/.exrg).</p>
       <p><strong>Keep the file private.</strong> Anyone with it can import the profile without a password and gain access to your account. Registry exports (<code>.reg</code>) can also contain session data.</p>
     </div>
   </section>
@@ -132,7 +132,11 @@
     <div>
       <details>
         <summary>How do I switch between STALZONE accounts quickly?</summary>
-        <p>Double-click a saved profile in EXBO Switcher. Add frequently used profiles to your favorites to select them directly from the Switcher menu in the Windows system tray.</p>
+        <p>Close the game, then double-click a saved profile in EXBO Switcher or select it and press <kbd>Enter</kbd>. Switcher restores the saved session and relaunches EXBO Launcher.</p>
+      </details>
+      <details>
+        <summary>How do I switch EXBO Launcher accounts from the Windows system tray?</summary>
+        <p>In EXBO Switcher, click the star on a profile to add it to your favorites. To switch accounts, open the Switcher menu in the system tray and select the profile.</p>
       </details>
       <details>
         <summary>How do I start STALZONE when I select a profile?</summary>
@@ -143,7 +147,7 @@
         <p>Yes. Sign in to your first account through EXBO Launcher and click <b>Добавить профиль</b> (Add profile) in Switcher. Repeat for each of your accounts. Give each profile a distinct name so you can tell them apart.</p>
       </details>
       <details>
-        <summary>Do I need to enter my password every time?</summary>
+        <summary>Can I switch EXBO accounts without retyping my password?</summary>
         <p>You can reuse a saved session as long as the launcher accepts it. If EXBO Launcher prompts you to sign in again, sign in to the same account there, return to Switcher and confirm the profile update.</p>
       </details>
       <details>
@@ -151,8 +155,12 @@
         <p>No. Switcher manages EXBO Launcher profiles and requires <code>ExboLauncher.exe</code>. It does not switch Steam accounts.</p>
       </details>
       <details>
+        <summary>How do I import multiple profiles from .reg and .exrg files at once?</summary>
+        <p>Drag the files into the main EXBO Switcher window. Review the list and add or remove files before importing the profiles.</p>
+      </details>
+      <details>
         <summary>Where are my profiles stored?</summary>
-        <p>Switcher stores profiles on your PC in <code>%LOCALAPPDATA%\ExboSwitcher</code>. Windows protects them with DPAPI for your current Windows account. Keep exported <code>.exrg</code> files private because anyone can import them on another computer without a password.</p>
+        <p>Switcher stores profiles on your PC in <code>%LOCALAPPDATA%\ExboSwitcher</code>. Windows protects them with DPAPI for your current Windows account. To <a href="#privacy">transfer a profile to another PC</a>, export it as an <code>.exrg</code> file.</p>
       </details>
       <details>
         <summary>Does the developer receive my account data?</summary>

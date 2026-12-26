@@ -19,7 +19,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-64748B?style=flat-square" alt="MIT license"></a>
 </p>
 
-<p align="center"><a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#getting-started">Getting started</a> · <a href="#faq">FAQ</a></p>
+<p align="center"><a href="https://pikatoise.github.io/exbo-switcher/en/">Project website</a> · <a href="#features">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#getting-started">Getting started</a> · <a href="#faq">FAQ</a></p>
 
 <p align="center"><img src="docs/assets/readme/trailer.webp?v=111" width="900" alt="Automatic game launch is enabled during setup. SilentFox is added to favorites and selected from the tray to start STALZONE."></p>
 

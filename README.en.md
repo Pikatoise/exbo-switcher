@@ -61,7 +61,7 @@ We sampled the Windows working set (`WorkingSet64`) of both processes on the sam
 
 ## Privacy and usage guidelines
 
-**Profile management is entirely local.** Switcher does not send account details, sessions or settings to external servers or collect telemetry. If you agree to install Windows App Runtime, Switcher downloads it from Microsoft. The link in Settings opens GitHub in your browser. EXBO Launcher makes its own network connections.
+**Profile management is entirely local.** Switcher does not send account details, sessions or settings to external servers or collect telemetry. The runtime prompt and the GitHub link in Settings open external pages in your browser. EXBO Launcher makes its own network connections.
 
 > **Unofficial project.** EXBO Switcher is not affiliated with EXBO. The developer claims no rights to EXBO’s game, launcher, names or trademarks. All rights to those assets remain with their respective owners.
 >
@@ -86,7 +86,7 @@ We sampled the Windows working set (`WorkingSet64`) of both processes on the sam
 
 ### Native AOT and WinUI 3
 
-The x64 executable includes the .NET runtime. WinUI 3 uses the shared Windows App Runtime 2 (x64). If it is missing, Switcher offers to download it from Microsoft and checks its size and SHA-256 before installation.
+The x64 executable includes the .NET runtime. WinUI 3 uses the shared Windows App Runtime 2 (x64).
 
 ### Local storage
 
@@ -131,7 +131,7 @@ Switcher stores its data in `%LOCALAPPDATA%\ExboSwitcher`. Windows DPAPI protect
 <summary>Install Switcher and save your first profile</summary>
 
 1. Download `ExboSwitcher_v1.1.1.zip` using the button above. Extract all six files into one folder and run `ExboSwitcher.exe`.
-2. If prompted, install Windows App Runtime 2 (x64). The download requires an internet connection.
+2. If the runtime is missing, open the [Microsoft downloads page](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) from the prompt. Choose **Installer (x64)** for Windows App SDK 2.x (2.7.2 or later), run the installer and restart Switcher.
 3. Review the startup and tray options. Apply your choices or skip setup. If Switcher cannot find the launcher, open the gear menu and select `ExboLauncher.exe`.
 4. Sign in to EXBO Launcher. Return to Switcher and accept the prompt to save the profile, or click **Добавить профиль** (Add profile) and save the profile on the «Реестр» tab.
 5. Repeat for your other accounts. Select a saved profile and click **Войти** (Sign in) to open the launcher with that profile.

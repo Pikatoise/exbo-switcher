@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Package, [switch]$VerifyDownload)
+param([Parameter(Mandatory)][string]$Package)
 $ErrorActionPreference = 'Stop'
 $exe = (Resolve-Path (Join-Path $Package 'ExboSwitcher.App.exe')).Path
 $demo = (Resolve-Path "$PSScriptRoot/../artifacts/demo").Path
@@ -34,52 +34,28 @@ function Wait-Label([int]$id, [string]$key) {
 function Send-Command([int]$id) {
     if (![RuntimeProbe]::PostMessageW($app.MainWindowHandle, 0x111, $id, 0)) { throw 'Command failed' }
 }
-$oldSession = $env:EXBO_DEMO_SESSION
 $oldScenario = $env:EXBO_DEMO_RUNTIME
 try {
-    $scenarios = @('cancel','failure','success')
-    if ($VerifyDownload) { $scenarios += 'verify' }
-    foreach ($scenario in $scenarios) {
-        $env:EXBO_DEMO_SESSION = [guid]::NewGuid().ToString('N')
+    foreach ($scenario in 'cancel','failure','success') {
         $env:EXBO_DEMO_RUNTIME = $scenario
-        $folder = New-Item -ItemType Directory -Path "$env:LOCALAPPDATA/ExboSwitcher/Demo/$env:EXBO_DEMO_SESSION"
-        Set-Content "$folder/settings.json" '{"InitialSetupCompleted":true,"CloseToTray":false}' -Encoding ASCII
         $app = Start-Process -FilePath $exe -PassThru
         try {
             Wait-Label 10 RuntimeTitle
+            Wait-Label 11 RuntimeInfo
             Wait-Label 1 RuntimeAccept
             Wait-Label 2 Cancel
             if ($scenario -ne 'cancel') { Send-Command 1 }
             if ($scenario -eq 'failure') {
-                Wait-Label 11 RuntimeNetwork
+                Wait-Label 11 RuntimeBrowserError
                 Wait-Label 1 SetupRetry
-                Send-Command 1
-                Start-Sleep -Milliseconds 100
             }
-            if ($scenario -in 'cancel','failure') {
-                Send-Command 2
-                if (!$app.WaitForExit(5000) -or $app.ExitCode -eq 0) { throw 'Expected cancellation' }
-            } else {
-                $dialog = $app.MainWindowHandle
-                for ($i=0; $i -lt 1200; $i++) {
-                    Start-Sleep -Milliseconds 100
-                    $app.Refresh()
-                    if ($app.HasExited) { throw "Unexpected exit $($app.ExitCode)" }
-                    if ($app.MainWindowHandle -and $app.MainWindowHandle -ne $dialog) { break }
-                    if ([RuntimeProbe]::Label($dialog, 10) -eq $strings.SelectSingleNode("//data[@name='RuntimeFailed']/value").InnerText) {
-                        throw [RuntimeProbe]::Label($dialog, 11)
-                    }
-                }
-                if (!$app.MainWindowHandle -or $app.MainWindowHandle -eq $dialog) { throw 'No WinUI window' }
-                Start-Sleep -Milliseconds 600
-                if (!$app.CloseMainWindow() -or !$app.WaitForExit(6000) -or $app.ExitCode) { throw 'Shutdown failed' }
-            }
+            if ($scenario -ne 'success') { Send-Command 2 }
+            if (!$app.WaitForExit(5000) -or $app.ExitCode -eq 0) { throw 'Expected startup to stop without the runtime' }
             Write-Output "$scenario passed"
         } finally {
             if (!$app.HasExited) { [void]$app.CloseMainWindow() }
         }
     }
 } finally {
-    $env:EXBO_DEMO_SESSION = $oldSession
     $env:EXBO_DEMO_RUNTIME = $oldScenario
 }

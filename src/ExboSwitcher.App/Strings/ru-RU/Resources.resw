@@ -1,16 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
-  <data name="RuntimeTitle" xml:space="preserve"><value>Установить Windows App Runtime?</value></data>
-  <data name="RuntimeInfo" xml:space="preserve"><value>Для запуска EXBO Switcher нужен Windows App Runtime 2 (x64). Приложение скачает компонент с сайта Microsoft (120 МБ) и продолжит запуск после установки.</value></data>
-  <data name="RuntimeAccept" xml:space="preserve"><value>Скачать и установить</value></data>
-  <data name="RuntimeDownload" xml:space="preserve"><value>Скачиваем Windows App Runtime…</value></data>
-  <data name="RuntimeCheck" xml:space="preserve"><value>Проверяем установщик…</value></data>
-  <data name="RuntimeInstall" xml:space="preserve"><value>Устанавливаем Windows App Runtime…</value></data>
-  <data name="RuntimeWait" xml:space="preserve"><value>После установки EXBO Switcher запустится автоматически.</value></data>
+  <data name="RuntimeTitle" xml:space="preserve"><value>Требуется Windows App Runtime</value></data>
+  <data name="RuntimeInfo" xml:space="preserve"><value>На сайте Microsoft выберите Installer (x64) для Windows App SDK 2.x версии 2.7.2 или новее. Установите компонент и снова запустите EXBO Switcher.</value></data>
+  <data name="RuntimeAccept" xml:space="preserve"><value>Открыть сайт Microsoft</value></data>
+  <data name="RuntimeBrowserError" xml:space="preserve"><value>Не удалось открыть браузер. Перейдите на learn.microsoft.com/windows/apps/windows-app-sdk/downloads и выберите Installer (x64) для версии 2.7.2.</value></data>
   <data name="RuntimeFailed" xml:space="preserve"><value>Не удалось запустить EXBO Switcher</value></data>
-  <data name="RuntimeNetwork" xml:space="preserve"><value>Не удалось скачать установщик Microsoft. Проверьте подключение к интернету и повторите попытку.</value></data>
-  <data name="RuntimeInvalid" xml:space="preserve"><value>Файл не прошёл проверку подлинности. Установка отменена. Повторите загрузку или установите Windows App Runtime 2 (x64) с сайта Microsoft.</value></data>
-  <data name="RuntimeError" xml:space="preserve"><value>Не удалось установить Windows App Runtime. Повторите попытку или установите Windows App Runtime 2 (x64) с сайта Microsoft.</value></data>
   <data name="RuntimeUnavailable" xml:space="preserve"><value>Не удалось подключить Windows App Runtime. Проверьте файлы приложения и установку Windows App Runtime 2 (x64).</value></data>
   <data name="Add" xml:space="preserve"><value>Добавить профиль</value></data>
   <data name="RegistryReadError" xml:space="preserve"><value>Не удалось прочитать профиль. Проверьте наличие и значения root, EXBO_LOGIN, EXBO_AUTO_AUTH и EXBO_SESSION в HKCU\Software\EXBO.</value></data>

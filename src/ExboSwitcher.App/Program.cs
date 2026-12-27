@@ -30,7 +30,7 @@ internal static class Program
     {
         ulong minimum = Microsoft.WindowsAppSDK.Runtime.Version.UInt64;
 #if SYNTHETIC_DESKTOP
-        if (!RuntimeInstaller.SimulatedSuccess && RuntimeInstaller.Scenario != null)
+        if (Environment.GetEnvironmentVariable("EXBO_DEMO_RUNTIME") != null)
             minimum = 0x0002ffff00000000;
 #endif
         try

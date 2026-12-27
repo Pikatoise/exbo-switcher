@@ -4,15 +4,12 @@ using System.Runtime.InteropServices;
 namespace ExboSwitcher.App;
 
 // WinUI and its resource loader are unavailable until bootstrap succeeds.
-// A native modal loop keeps keyboard navigation and cancellation working during download.
 internal static unsafe class RuntimeDialog
 {
     private static readonly ResourceManager Strings = new("Bootstrap", typeof(RuntimeDialog).Assembly);
     private static string Text(string key) => Strings.GetString(key)!;
     private static nint window, title, body, accept, cancel, background, headingFont, font, icon;
-    private static RuntimeInstaller? installer;
-    private static Task<string?>? pending;
-    private static bool closing, unavailable;
+    private static bool unavailable;
     private static int dpi;
 
     internal static bool ShowForm(int hr)
@@ -68,31 +65,23 @@ internal static unsafe class RuntimeDialog
                     DrawButton((DrawItem*)l);
                     return 1;
                 case 0x111 when (w & 65535) == 1: // IDOK
-                    if (pending == null)
+                    if (Program.Connect() == 0) EndDialog(hwnd, 1);
+                    else if (!unavailable)
                     {
-                        if (Program.Connect() == 0) EndDialog(hwnd, 1);
-                        else if (!unavailable)
+                        try
                         {
-                            installer = new();
-                            ShowWindow(accept, 0);
-                            SetTimer(hwnd, 1, 100, 0);
-                            pending = Task.Run(installer.Run);
-                            Refresh();
+                            OpenDownloadPage();
+                            EndDialog(hwnd, 0);
+                        }
+                        catch (System.ComponentModel.Win32Exception)
+                        {
+                            Prompt("RuntimeBrowserError");
                         }
                     }
                     return 1;
-                case 0x10: // WM_CLOSE
-                case 0x111 when (w & 65535) == 2: // IDCANCEL / Escape
-                    if (pending == null) EndDialog(hwnd, 0);
-                    else
-                    {
-                        closing = true;
-                        installer!.Cancel();
-                        ShowWindow(hwnd, 0);
-                    }
-                    return 1;
-                case 0x113 when pending != null:
-                    Refresh();
+                case 0x10:
+                case 0x111 when (w & 65535) == 2:
+                    EndDialog(hwnd, 0);
                     return 1;
             }
         }
@@ -110,28 +99,16 @@ internal static unsafe class RuntimeDialog
         SendMessageW(window, 0x28, accept, 1);
     }
 
-    private static void Refresh()
+    private static void OpenDownloadPage()
     {
-        if (pending!.IsCompleted)
-        {
-            KillTimer(window, 1);
-            string? error = pending.GetAwaiter().GetResult();
-            pending = null;
-            if (closing) EndDialog(window, 0);
-            else if (Program.Connect() == 0) EndDialog(window, 1);
-            else Prompt(error ?? "RuntimeError");
-            return;
-        }
-        var phase = installer!.Phase;
-        string label = phase switch
-        {
-            RuntimeInstaller.Stage.Download => Text("RuntimeDownload") + $" {installer.Percent}%",
-            RuntimeInstaller.Stage.Check => Text("RuntimeCheck"),
-            _ => Text("RuntimeInstall")
-        };
-        SetWindowTextW(title, label);
-        SetWindowTextW(body, Text("RuntimeWait"));
-        if (phase == RuntimeInstaller.Stage.Install) ShowWindow(cancel, 0);
+#if SYNTHETIC_DESKTOP
+        if (Environment.GetEnvironmentVariable("EXBO_DEMO_RUNTIME") == "failure")
+            throw new System.ComponentModel.Win32Exception();
+#else
+        using var browser = System.Diagnostics.Process.Start(
+            new System.Diagnostics.ProcessStartInfo("https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads")
+            { UseShellExecute = true });
+#endif
     }
 
     private static nint Control(string type, int id, uint style) =>
@@ -215,12 +192,6 @@ internal static unsafe class RuntimeDialog
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern int ShowWindow(nint hwnd, int cmd);
-
-    [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern nint SetTimer(nint hwnd, nint id, uint ms, nint proc);
-
-    [DllImport("user32.dll", ExactSpelling = true)]
-    private static extern int KillTimer(nint hwnd, nint id);
 
     [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
     private static extern nint CreateWindowExW(uint ex, string type, string name, uint style, int x, int y, int width, int height, nint owner, nint id, nint module, nint param);

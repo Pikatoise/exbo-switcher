@@ -5,11 +5,11 @@
 <p align="center">Переключайтесь между аккаунтами STALZONE в EXBO Launcher прямо из трея Windows.</p>
 
 <p align="center">
-  <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.1.1/ExboSwitcher_v1.1.1.zip"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-v1.1.1-0969DA?style=for-the-badge" alt="Скачать ExboSwitcher_v1.1.1.zip"></a>
+  <a href="https://github.com/Pikatoise/exbo-switcher/releases/download/v1.1.2/ExboSwitcher_v1.1.2.zip"><img src="https://img.shields.io/badge/%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-v1.1.2-0969DA?style=for-the-badge" alt="Скачать ExboSwitcher_v1.1.2.zip"></a>
 </p>
 
 <!-- virustotal:start -->
-<p align="center">🛡️ VirusTotal · <a href="https://www.virustotal.com/gui/file/4fc7f37c2cf7be4675669db0cdeb142bc8a8f4b2b67b5aab43614de9cacba060">ZIP (1/68)</a> · <a href="https://www.virustotal.com/gui/file/b4edce266d8ea00471df29cb8882765e9a8a9b347acfe93a28b68632c07887ee">EXE (1/68)</a></p>
+<p align="center">🛡️ VirusTotal · <a href="https://www.virustotal.com/gui/file/9eed1865054a7d27fcc052a80cc4274aeb9e4e2168ec937e30a01d24bea074c7">ZIP (0/67)</a> · <a href="https://www.virustotal.com/gui/file/bab09a0813fe9fe9f367fd911232ef0be726a074a2bc5272aaf5cf711432d91b">EXE (0/70)</a></p>
 <!-- virustotal:end -->
 
 <p align="center">
@@ -130,7 +130,7 @@ Switcher хранит данные в `%LOCALAPPDATA%\ExboSwitcher`. Windows DPA
 <details>
 <summary>Установить Switcher и сохранить первый профиль</summary>
 
-1. Скачайте `ExboSwitcher_v1.1.1.zip` кнопкой вверху страницы. Распакуйте все шесть файлов в одну папку и запустите `ExboSwitcher.exe`.
+1. Скачайте `ExboSwitcher_v1.1.2.zip` кнопкой вверху страницы. Распакуйте все шесть файлов в одну папку и запустите `ExboSwitcher.exe`.
 2. Если Windows App Runtime отсутствует, нажмите «Открыть сайт Microsoft». На [странице загрузки](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads) выберите **Installer (x64)** для Windows App SDK 2.x версии 2.7.2 или новее. Установите компонент и снова запустите Switcher.
 3. Проверьте параметры автозапуска и работы в трее. Примените их или пропустите настройку. Если Switcher не нашёл лаунчер, нажмите на шестерёнку и выберите `ExboLauncher.exe`.
 4. Войдите в аккаунт через EXBO Launcher. Вернитесь в Switcher и подтвердите сохранение профиля или нажмите **Добавить профиль** и сохраните профиль на вкладке «Реестр».
@@ -201,10 +201,10 @@ Switcher хранит данные в `%LOCALAPPDATA%\ExboSwitcher`. Windows DPA
 <details>
 <summary><strong>Как проверить скачанный ZIP-архив?</strong></summary>
 
-Откройте PowerShell в папке с архивом и выполните команду ниже, подставив имя своего файла. Сравните значение `Hash` с SHA-256 для ZIP-архива на [странице релиза v1.1.1](https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.1.1). Если значения отличаются, не запускайте программу.
+Откройте PowerShell в папке с архивом и выполните команду ниже, подставив имя своего файла. Сравните значение `Hash` с SHA-256 для ZIP-архива на [странице релиза v1.1.2](https://github.com/Pikatoise/exbo-switcher/releases/tag/v1.1.2). Если значения отличаются, не запускайте программу.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath .\ExboSwitcher_v1.1.1.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath .\ExboSwitcher_v1.1.2.zip
 ```
 
 </details>

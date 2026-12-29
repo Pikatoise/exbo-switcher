@@ -35,18 +35,19 @@ public sealed partial class MainWindow
         {
             AutomationProperties.SetAutomationId(Primary, "PrimaryButton");
             AutomationProperties.SetAutomationId(CloseButton, "CloseButton");
+            Grid.SetColumn(Primary, 1);
+            Primary.HorizontalAlignment = HorizontalAlignment.Right;
             var buttons = new Grid
             {
                 ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                     new ColumnDefinition { Width = GridLength.Auto } },
-                ColumnSpacing = 10, Children = { Primary, CloseButton }
+                ColumnSpacing = 10, Children = { CloseButton, Primary }
             };
             Grid.SetRow(buttons, 1);
             Grid.SetRow(Scroll, 1);
             ContentArea.Children.Add(Scroll);
             Body = new Grid
             {
-                RowSpacing = 16,
                 Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 31, 31, 35)),
                 RowDefinitions = { new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
                     new RowDefinition { Height = GridLength.Auto } },
@@ -75,21 +76,18 @@ public sealed partial class MainWindow
             };
         }
 
-        public void ConfigureLayout(bool compact, bool splitButtons)
+        public void ConfigureLayout(bool compact)
         {
             Body.Padding = compact ? new Thickness(16) : new Thickness(22, 16, 22, 18);
             Caption.Margin = new Thickness(Body.Padding.Left, 0, 56, 0);
             Primary.MinWidth = CloseButton.MinWidth = compact ? 94 : 110;
-            splitButtons |= compact;
-            Grid.SetColumn(Primary, splitButtons ? 1 : 0);
-            Grid.SetColumn(CloseButton, splitButtons ? 0 : 1);
-            Primary.HorizontalAlignment = HorizontalAlignment.Right;
-            CloseButton.HorizontalAlignment = splitButtons ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            Grid.SetColumn(CloseButton, Primary.Visibility == Visibility.Visible ? 0 : 1);
+            CloseButton.HorizontalAlignment = HorizontalAlignment.Left;
         }
     }
 
     // Keep one native window per nesting level and reset its layout for every dialog.
-    private FormWindow FormHost(string title)
+    private FormWindow FormHost(string title, double rowSpacing = 16)
     {
         var owner = formWindow ?? this;
         if (!formHosts.TryGetValue(owner, out var form))
@@ -107,6 +105,7 @@ public sealed partial class MainWindow
             formHosts.Add(owner, form);
             form.Closed += (_, _) => formHosts.Remove(owner);
         }
+        form.Body.RowSpacing = rowSpacing;
         form.Caption.Text = form.Title = title;
         return form;
     }
@@ -179,7 +178,8 @@ public sealed partial class MainWindow
     private Task<FormResult> Prompt(string title, string text, string? action = null, string? close = null,
         string? secondary = null)
     {
-        var body = new StackPanel { Spacing = 16, Children = {
+        var form = FormHost(title, secondary != null ? 12 : 16);
+        var body = new StackPanel { Spacing = secondary != null ? 20 : 16, Children = {
             new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap } } };
         Button? alternative = null;
         if (secondary != null)
@@ -188,7 +188,7 @@ public sealed partial class MainWindow
             AutomationProperties.SetAutomationId(alternative, secondary);
             body.Children.Add(alternative);
         }
-        return ShowForm(FormHost(title), body, null, secondary: alternative, configure: (primary, cancel) =>
+        return ShowForm(form, body, null, secondary: alternative, configure: (primary, cancel) =>
         {
             if (action == null) primary.Visibility = Visibility.Collapsed;
             else primary.Content = action;
@@ -201,7 +201,7 @@ public sealed partial class MainWindow
 
     private async Task<FormResult> ShowForm(FormWindow form, FrameworkElement fields, int? height, TextBox? name = null,
         Action<Button, Button>? configure = null, Func<Task<bool>>? submit = null, Button? secondary = null,
-        int? compactWidth = null, bool splitButtons = false, FrameworkElement? header = null,
+        int? compactWidth = null, FrameworkElement? header = null,
         Func<bool>? canSubmit = null)
     {
         var parent = formWindow;
@@ -212,13 +212,13 @@ public sealed partial class MainWindow
         var save = form.Primary;
         var cancel = form.CloseButton;
         var layout = form.Body;
-        form.ConfigureLayout(compactWidth.HasValue, splitButtons);
         layout.IsHitTestVisible = fields.IsHitTestVisible = true;
         save.IsEnabled = cancel.IsEnabled = true;
         save.Visibility = Visibility.Visible;
         save.Content = T("Save");
         cancel.Content = T("Cancel");
         configure?.Invoke(save, cancel);
+        form.ConfigureLayout(compactWidth.HasValue);
         void Validate(object sender, TextChangedEventArgs args) => save.IsEnabled = !string.IsNullOrWhiteSpace(name!.Text);
         if (name != null)
         {
@@ -297,8 +297,8 @@ public sealed partial class MainWindow
         if (!fitContent && height == null)
         {
             fields.Measure(new Windows.Foundation.Size(Math.Max(1, w / scale - 76), double.PositiveInfinity));
-            // Allow for the title bar, frame, padding, spacing and footer.
-            height = Math.Clamp((int)Math.Ceiling(fields.DesiredSize.Height) + 146, 184, 560);
+            // Allow for the title bar, frame, padding and footer.
+            height = Math.Clamp((int)Math.Ceiling(fields.DesiredSize.Height + form.Body.RowSpacing) + 130, 184, 560);
         }
         int left = display.OuterBounds.X + area.X, top = display.OuterBounds.Y + area.Y;
         void Position(int h) => form.AppWindow.MoveAndResize(new(

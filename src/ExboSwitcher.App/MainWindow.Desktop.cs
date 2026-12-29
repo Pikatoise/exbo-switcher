@@ -426,7 +426,7 @@ public sealed partial class MainWindow
         auto.Click += TouchStartup;
         var previous = form.Scroll.VerticalScrollBarVisibility;
         form.Scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
-        try { await ShowForm(form, view.Panel, 604, submit: Submit, splitButtons: true); }
+        try { await ShowForm(form, view.Panel, 604, submit: Submit); }
         finally
         {
             form.Scroll.VerticalScrollBarVisibility = previous;

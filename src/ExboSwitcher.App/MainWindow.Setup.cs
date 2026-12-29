@@ -115,7 +115,7 @@ public sealed partial class MainWindow
             }
         }
 
-        if (await ShowForm(form, panel, 510, configure: Configure, submit: Submit, splitButtons: true) != FormResult.Primary)
+        if (await ShowForm(form, panel, 510, configure: Configure, submit: Submit) != FormResult.Primary)
         {
             busy = true;
             try

@@ -133,8 +133,8 @@ internal static unsafe class RuntimeDialog
         font = CreateFontW(-Px(15), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 5, 0, "Segoe UI");
         Place(title, 24, 20, 412, 32);
         Place(body, 24, 62, 412, 88);
-        Place(accept, 118, 160, 194, 36);
-        Place(cancel, 322, 160, 114, 36);
+        Place(cancel, 24, 160, 114, 36);
+        Place(accept, 242, 160, 194, 36);
         DeleteObject(oldHeading);
         DeleteObject(oldFont);
     }

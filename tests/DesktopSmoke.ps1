@@ -58,6 +58,17 @@ function Invoke-Control([string]$id, [string]$value, [switch]$Owned) {
             if (!$child) { continue }
             if ($root.Current.IsEnabled) { throw 'Owner is still enabled.' }
             $root = $child
+            if ($id -in 'PrimaryButton','CloseButton') {
+                $buttons = foreach ($buttonId in 'CloseButton','PrimaryButton') {
+                    $match = [System.Windows.Automation.PropertyCondition]::new(
+                        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $buttonId)
+                    $button = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $match)
+                    if ($button -and !$button.Current.IsOffscreen) { $button.Current.BoundingRectangle }
+                }
+                if (@($buttons).Count -eq 2 -and $buttons[0].Right -ge $buttons[1].Left) {
+                    throw "Expected cancellation to the left of confirmation in $($root.Current.Name)"
+                }
+            }
         }
         $control = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
         if ($control -and $control.Current.IsEnabled) {
@@ -220,6 +231,7 @@ if ($SyntheticDesktop) {
     $resources = [xml](Get-Content "$PSScriptRoot/../src/ExboSwitcher.App/Strings/ru-RU/Resources.resw" -Raw -Encoding UTF8)
     $title = ($resources.root.data | Where-Object name -eq 'ChangedProfile').value
     if ($offer.Current.Name -ne $title) { throw 'Unexpected profile change window title.' }
+    $bounds = @{}
     foreach ($id in 'IgnoreProfile','PrimaryButton','CloseButton') {
         $condition = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::AutomationIdProperty, $id)
@@ -227,6 +239,12 @@ if ($SyntheticDesktop) {
         if (!$part -or $part.Current.IsOffscreen -or !$offer.Current.BoundingRectangle.Contains($part.Current.BoundingRectangle)) {
             throw "Clipped profile change control $id"
         }
+        $bounds[$id] = $part.Current.BoundingRectangle
+    }
+    if ([Math]::Abs($bounds.CloseButton.Left - $bounds.IgnoreProfile.Left) -gt 1 -or
+        [Math]::Abs($bounds.PrimaryButton.Right - $bounds.IgnoreProfile.Right) -gt 1 -or
+        $bounds.CloseButton.Right -ge $bounds.PrimaryButton.Left) {
+        throw 'Profile change buttons are not aligned to opposite edges.'
     }
     Invoke-Control CloseButton -Owned
     Set-ItemProperty -LiteralPath $key -Name EXBO_SESSION -Value $updated.EXBO_SESSION

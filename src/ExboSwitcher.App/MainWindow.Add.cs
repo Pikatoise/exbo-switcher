@@ -111,7 +111,7 @@ public sealed partial class MainWindow
         }
         try
         {
-            await ShowForm(form, body, 540, splitButtons: true, header: header,
+            await ShowForm(form, body, 540, header: header,
                 configure: (_, _) => SwitchTab(), canSubmit: CanSubmit, submit: Submit);
         }
         finally
